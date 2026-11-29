@@ -1,0 +1,1431 @@
+comment: |
+  Shared component showing entries in a month or a week, with no third-party library.
+  Month: the weeks of the month, each day its number and its first entries (+N opens its week). Week: the days in columns,
+  a line for the whole-day entries and the grid of the hours (overlapping entries side by side); under compactWidth (a phone)
+  the week is a list of its days. Previous, Today, Next and the switch of the views in its bar; dates and texts in the
+  language of the page (Intl), Monday first by default. Entries are buttons (keyboard), drawn as text (never HTML).
+  EntryClicked gives the entry clicked with its data, RangeChanged the period shown (to read only its entries).
+  Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-background, --c8o-cal-text, --c8o-cal-border,
+  --c8o-cal-radius, --c8o-cal-header-background, --c8o-cal-header-color, --c8o-cal-days-background, --c8o-cal-days-color,
+  --c8o-cal-entry-background, --c8o-cal-entry-color, --c8o-cal-hour-height.
+scriptContent: 
+  - xmlizable: 
+    - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+    - com.twinsoft.convertigo.beans.common.FormatedContent: 
+      →: |
+        '/*Begin_c8o_CompImport*/
+        /*End_c8o_CompImport*/
+        /*Begin_c8o_CompDeclaration*/
+        	// the state of the calendar: what is drawn, the view and the day chosen by the respondent, the last range told
+        	public calState: any = null;
+        	public calView: string = "";
+        	public calDate: Date = null;
+        	public calCompact: boolean = false;
+        	public calLastRange: string = "";
+        	public calRenderTimer: any = null;
+        	public calResizeObserver: any = null;
+        	public calClickListener: any = null;
+        	/*End_c8o_CompDeclaration*/
+        /*Begin_c8o_CompConstructor*/
+        		/*End_c8o_CompConstructor*/
+        /*Begin_c8o_CompInitialization*/
+        		/*End_c8o_CompInitialization*/
+        /*Begin_c8o_CompFinalization*/
+        		this.calDestroy();
+        		var host = this.calHostElement();
+        		if (host != null && this.calClickListener != null) {
+        			host.removeEventListener("click", this.calClickListener);
+        		}
+        		this.calClickListener = null;
+        		/*End_c8o_CompFinalization*/
+        /*Begin_c8o_CompChanges*/
+        		// a view or a date given again by the page wins over the ones the respondent chose
+        		if (changes["view"] != null) {
+        			this.calView = "";
+        		}
+        		if (changes["date"] != null) {
+        			this.calDate = null;
+        		}
+        		this.calQueueRender();
+        		/*End_c8o_CompChanges*/
+        /*Begin_c8o_CompDoCheck*/
+        		/*End_c8o_CompDoCheck*/
+        /*Begin_c8o_CompAfterContentInit*/
+        		/*End_c8o_CompAfterContentInit*/
+        /*Begin_c8o_CompAfterContentChecked*/
+        		/*End_c8o_CompAfterContentChecked*/
+        /*Begin_c8o_CompAfterViewInit*/
+        		var host = this.calHostElement();
+        		if (host != null && this.calClickListener == null) {
+        			this.calClickListener = (event: any) => this.calOnClick(event);
+        			host.addEventListener("click", this.calClickListener);
+        		}
+        		this.calObserveSize();
+        		this.calQueueRender();
+        		/*End_c8o_CompAfterViewInit*/
+        /*Begin_c8o_CompAfterViewChecked*/
+        		/*End_c8o_CompAfterViewChecked*/
+        /*Begin_c8o_CompFunction*/
+        	/** The texts of the calendar in a language (en, fr, es, it, zh), its labels input over them. */
+        	public calTexts(): any {
+        		var table: any = {
+        			en: { today: "Today", month: "Month", week: "Week", previous: "Previous", next: "Next", more: "+{n} more", empty: "No entries", allDay: "All day", views: "View", loading: "Loading" },
+        			fr: { today: "Aujourd’hui", month: "Mois", week: "Semaine", previous: "Précédent", next: "Suivant", more: "+{n} autres", empty: "Aucune entrée", allDay: "Toute la journée", views: "Vue", loading: "Chargement" },
+        			es: { today: "Hoy", month: "Mes", week: "Semana", previous: "Anterior", next: "Siguiente", more: "+{n} más", empty: "Sin entradas", allDay: "Todo el día", views: "Vista", loading: "Cargando" },
+        			it: { today: "Oggi", month: "Mese", week: "Settimana", previous: "Precedente", next: "Successivo", more: "+{n} altri", empty: "Nessuna voce", allDay: "Tutto il giorno", views: "Vista", loading: "Caricamento" },
+        			zh: { today: "今天", month: "月", week: "周", previous: "上一个", next: "下一个", more: "还有 {n} 项", empty: "没有条目", allDay: "全天", views: "视图", loading: "加载中" }
+        		};
+        		var language = this.calLocale().toLowerCase().split("-")[0];
+        		var texts = Object.assign({}, table.en, table[language] || {});
+        		var given = this.calParseObject(this.labels);
+        		for (var key in given) {
+        			if (typeof given[key] == "string" && given[key] != "") {
+        				texts[key] = given[key];
+        			}
+        		}
+        		return texts;
+        	}
+        
+        	/** The language of the dates: the locale input, else the language of the page, else of the browser. */
+        	public calLocale(): string {
+        		var locale = typeof this.locale == "string" ? this.locale.trim() : "";
+        		if (locale == "" && typeof document != "undefined" && document.documentElement != null) {
+        			locale = document.documentElement.lang || "";
+        		}
+        		if (locale == "" && typeof navigator != "undefined") {
+        			locale = navigator.language || "";
+        		}
+        		try {
+        			return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0 ? locale : "en";
+        		}
+        		catch (e) {
+        			return "en";
+        		}
+        	}
+        
+        	public calParseObject(value: any): any {
+        		if (value != null && typeof value == "object" && !Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return parsed != null && typeof parsed == "object" && !Array.isArray(parsed) ? parsed : {};
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return {};
+        	}
+        
+        	public calParseArray(value: any): any[] {
+        		if (Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return Array.isArray(parsed) ? parsed : [];
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return [];
+        	}
+        
+        	public calNumber(value: any, fallback: number, min: number, max: number): number {
+        		var number = typeof value == "number" ? value : parseFloat("" + value);
+        		if (!isFinite(number)) {
+        			number = fallback;
+        		}
+        		return Math.max(min, Math.min(max, Math.floor(number)));
+        	}
+        
+        	public calBoolean(value: any, fallback: boolean): boolean {
+        		if (typeof value == "boolean") {
+        			return value;
+        		}
+        		if (value === "true" || value === "false") {
+        			return value === "true";
+        		}
+        		return fallback;
+        	}
+        
+        	/** The views offered (month, week), in the order of the views input; the first is the default. */
+        	public calViews(): string[] {
+        		var given = Array.isArray(this.views) ? this.views : ("" + (this.views == null ? "" : this.views)).split(",");
+        		var views = given.map((view: any) => ("" + view).trim()).filter((view: string, index: number, all: string[]) => (view == "month" || view == "week") && all.indexOf(view) == index);
+        		return views.length > 0 ? views : ["month", "week"];
+        	}
+        
+        	public calCurrentView(): string {
+        		var views = this.calViews();
+        		if (views.indexOf(this.calView) >= 0) {
+        			return this.calView;
+        		}
+        		var view = typeof this.view == "string" ? this.view.trim() : "";
+        		return views.indexOf(view) >= 0 ? view : views[0];
+        	}
+        
+        	/**
+        	 * A date read from a value: a Date, a number of milliseconds, an ISO text (a date alone is a whole day: allDay), a text
+        	 * day/month/year with or without its time, or a cell { value }. null when it is no date.
+        	 */
+        	public calParseDate(value: any): any {
+        		if (value == null || value === "") {
+        			return null;
+        		}
+        		if (value instanceof Date) {
+        			return isNaN(value.getTime()) ? null : { date: new Date(value.getTime()), allDay: false };
+        		}
+        		if (typeof value == "number") {
+        			var fromNumber = new Date(value);
+        			return isNaN(fromNumber.getTime()) ? null : { date: fromNumber, allDay: false };
+        		}
+        		if (typeof value == "object") {
+        			return "value" in value ? this.calParseDate(value.value) : null;
+        		}
+        		var text = ("" + value).trim();
+        		var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+        		if (match != null) {
+        			return { date: new Date(+match[1], +match[2] - 1, +match[3]), allDay: true };
+        		}
+        		match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2})[:h](\d{2}))?$/.exec(text);
+        		if (match != null) {
+        			if (match[4] == null) {
+        				return { date: new Date(+match[3], +match[2] - 1, +match[1]), allDay: true };
+        			}
+        			return { date: new Date(+match[3], +match[2] - 1, +match[1], +match[4], +match[5]), allDay: false };
+        		}
+        		match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+        		if (match != null) {
+        			return { date: new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +(match[6] || 0)), allDay: false };
+        		}
+        		if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+        			var parsed = new Date(text);
+        			return isNaN(parsed.getTime()) ? null : { date: parsed, allDay: false };
+        		}
+        		return null;
+        	}
+        
+        	public calStartOfDay(date: Date): Date {
+        		return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        	}
+        
+        	public calAddDays(date: Date, days: number): Date {
+        		return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+        	}
+        
+        	/** YYYY-MM-DD of a day, in the time of the browser. */
+        	public calDayKey(date: Date): string {
+        		var month = date.getMonth() + 1;
+        		var day = date.getDate();
+        		return date.getFullYear() + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
+        	}
+        
+        	public calStartOfWeek(date: Date): Date {
+        		var first = this.calNumber(this.firstDay, 1, 0, 6);
+        		var day = this.calStartOfDay(date);
+        		return this.calAddDays(day, -((day.getDay() - first + 7) % 7));
+        	}
+        
+        	/** The day the calendar shows: the date input until the respondent moves, today without it. */
+        	public calCurrentDate(): Date {
+        		if (this.calDate == null) {
+        			var given = this.calParseDate(this.date);
+        			this.calDate = given != null ? this.calStartOfDay(given.date) : this.calStartOfDay(new Date());
+        		}
+        		return this.calDate;
+        	}
+        
+        	/**
+        	 * The days a view shows: { view, start (first day), end (the day after the last one), days (the days drawn: without
+        	 * Saturday and Sunday when weekends is false), weeks (month: the days by week) }. A month shows the weeks that hold its
+        	 * days, a week the seven days from the first day of the week (firstDay, Monday by default).
+        	 */
+        	public calRange(view: string, date: Date): any {
+        		var weekends = this.calBoolean(this.weekends, true);
+        		var keep = (day: Date) => weekends || (day.getDay() != 0 && day.getDay() != 6);
+        		var start: Date;
+        		var end: Date;
+        		if (view == "week") {
+        			start = this.calStartOfWeek(date);
+        			end = this.calAddDays(start, 7);
+        		}
+        		else {
+        			var first = new Date(date.getFullYear(), date.getMonth(), 1);
+        			var next = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+        			start = this.calStartOfWeek(first);
+        			end = this.calAddDays(this.calStartOfWeek(this.calAddDays(next, -1)), 7);
+        		}
+        		var days = [];
+        		var weeks = [];
+        		for (var day = start; day < end; day = this.calAddDays(day, 1)) {
+        			if ((this.calDayKey(day) == this.calDayKey(this.calStartOfWeek(day))) || weeks.length == 0) {
+        				weeks.push([]);
+        			}
+        			if (keep(day)) {
+        				days.push(day);
+        				weeks[weeks.length - 1].push(day);
+        			}
+        		}
+        		return { view: view, start: start, end: end, days: days, weeks: weeks.filter((week) => week.length > 0), month: date.getMonth() };
+        	}
+        
+        	/**
+        	 * The entries of the entries input as the calendar draws them: { index, id, title, start, end (null: a single slot),
+        	 * allDay, until (the end of what it covers, excluded), color, data }. An entry without a start that reads as a date is
+        	 * left out; an end before its start is ignored. A whole-day end covers its day.
+        	 */
+        	public calEntries(): any[] {
+        		var entries = [];
+        		var given = this.calParseArray(this.entries);
+        		for (var index = 0; index < given.length; index++) {
+        			var raw = given[index];
+        			if (raw == null || typeof raw != "object") {
+        				continue;
+        			}
+        			var start = this.calParseDate(raw.start);
+        			if (start == null) {
+        				continue;
+        			}
+        			var end = this.calParseDate(raw.end);
+        			var allDay = raw.allDay === true || (start.allDay && (end == null || end.allDay));
+        			var startDate = allDay ? this.calStartOfDay(start.date) : start.date;
+        			var endDate = end == null ? null : (allDay ? this.calStartOfDay(end.date) : end.date);
+        			if (endDate != null && endDate.getTime() < startDate.getTime()) {
+        				endDate = null;
+        			}
+        			var until: Date;
+        			if (allDay) {
+        				until = this.calAddDays(endDate != null ? endDate : startDate, 1);
+        			}
+        			else if (endDate != null && endDate.getTime() > startDate.getTime()) {
+        				until = endDate;
+        			}
+        			else {
+        				until = new Date(startDate.getTime() + 1);
+        			}
+        			entries.push({
+        				index: index, id: raw.id == null ? "" + index : "" + raw.id, title: raw.title == null ? "" : ("" + (typeof raw.title == "object" && "value" in raw.title ? raw.title.value : raw.title)),
+        				start: startDate, end: endDate, allDay: allDay, until: until, color: this.calColor(raw.color), data: raw.data !== undefined ? raw.data : raw
+        			});
+        		}
+        		entries.sort((a: any, b: any) => (a.allDay == b.allDay ? 0 : (a.allDay ? -1 : 1)) || (a.start.getTime() - b.start.getTime()) ||
+        			(a.until.getTime() - b.until.getTime()) || a.title.localeCompare(b.title));
+        		return entries;
+        	}
+        
+        	/**
+        	 * The color of an entry: a CSS color (#hex, rgb(), hsl(), a name), the color of a choice of a no-code database (blue,
+        	 * light-green, dark-red...) or the color of a cell or a choice { color } / { value }; "" for the default color.
+        	 */
+        	public calColor(value: any): string {
+        		if (value == null) {
+        			return "";
+        		}
+        		if (typeof value == "object") {
+        			if (Array.isArray(value)) {
+        				return value.length > 0 ? this.calColor(value[0]) : "";
+        			}
+        			return this.calColor(value.color != null && value.color !== "" ? value.color : value.value);
+        		}
+        		var text = ("" + value).trim().toLowerCase();
+        		var hues: any = { blue: "#2b78e4", cyan: "#00a3bf", orange: "#f2840d", yellow: "#d9a400", red: "#e2442f", brown: "#a0684b", purple: "#8957e5", pink: "#d6458f", green: "#2d9d4f", gray: "#7b8794", grey: "#7b8794" };
+        		var hue = text.replace(/^(light|dark|darker|deep)-/, "");
+        		if (hues[hue] != null) {
+        			return hues[hue];
+        		}
+        		if (/^#[0-9a-f]{3,8}$/.test(text) || /^(rgb|rgba|hsl|hsla)\([0-9\s.,%+-]+\)$/.test(text) || /^[a-z]{3,20}$/.test(text)) {
+        			return text;
+        		}
+        		return "";
+        	}
+        
+        	/** The entries that cover a day, the whole-day ones first, then by their start. */
+        	public calEntriesOfDay(entries: any[], day: Date): any[] {
+        		var from = day.getTime();
+        		var to = this.calAddDays(day, 1).getTime();
+        		return entries.filter((entry) => entry.start.getTime() < to && entry.until.getTime() > from);
+        	}
+        
+        	/** Whether an entry is drawn in the grid of the hours of a week: it has a time and starts and ends on the same day. */
+        	public calIsTimed(entry: any): boolean {
+        		if (entry.allDay) {
+        			return false;
+        		}
+        		var last = new Date(entry.until.getTime() - 1);
+        		return this.calDayKey(entry.start) == this.calDayKey(last);
+        	}
+        
+        	/**
+        	 * The entries of the hours of a day of a week view, placed side by side when they overlap: { entry, column, columns }.
+        	 * A single slot (no end) takes 30 minutes on the grid.
+        	 */
+        	public calLayoutDay(entries: any[]): any[] {
+        		var items = entries.map((entry) => ({ entry: entry, from: entry.start.getTime(), to: Math.max(entry.until.getTime(), entry.start.getTime() + 30 * 60000), column: 0, columns: 1 }));
+        		items.sort((a, b) => (a.from - b.from) || (b.to - a.to));
+        		var cluster = [];
+        		var clusterEnd = -Infinity;
+        		var close = () => {
+        			var count = cluster.reduce((max, item) => Math.max(max, item.column + 1), 1);
+        			cluster.forEach((item) => item.columns = count);
+        			cluster = [];
+        		};
+        		for (var item of items) {
+        			if (item.from >= clusterEnd) {
+        				close();
+        				clusterEnd = -Infinity;
+        			}
+        			var used = cluster.filter((other) => other.to > item.from).map((other) => other.column);
+        			var column = 0;
+        			while (used.indexOf(column) >= 0) {
+        				column++;
+        			}
+        			item.column = column;
+        			cluster.push(item);
+        			clusterEnd = Math.max(clusterEnd, item.to);
+        		}
+        		close();
+        		return items;
+        	}
+        
+        	/** The hours a week shows: startHour to endHour, widened to the timed entries of the week. */
+        	public calHours(timed: any[]): any {
+        		var from = this.calNumber(this.startHour, 8, 0, 23);
+        		var to = this.calNumber(this.endHour, 20, 1, 24);
+        		if (to <= from) {
+        			to = Math.min(24, from + 1);
+        		}
+        		for (var entry of timed) {
+        			from = Math.min(from, entry.start.getHours());
+        			var last = new Date(Math.max(entry.until.getTime(), entry.start.getTime() + 30 * 60000) - 1);
+        			to = Math.max(to, this.calDayKey(last) != this.calDayKey(entry.start) ? 24 : last.getHours() + 1);
+        		}
+        		return { from: from, to: to };
+        	}
+        
+        	/** The time of an entry: 11:00 (11h00 in French). */
+        	public calFormatTime(date: Date): string {
+        		var locale = this.calLocale();
+        		try {
+        			var parts = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).formatToParts(date);
+        			if (locale.toLowerCase().split("-")[0] == "fr") {
+        				var hour = parts.find((part: any) => part.type == "hour");
+        				var minute = parts.find((part: any) => part.type == "minute");
+        				if (hour != null && minute != null) {
+        					return hour.value + "h" + minute.value;
+        				}
+        			}
+        			return parts.map((part: any) => part.value).join("");
+        		}
+        		catch (e) {
+        			return (date.getHours() < 10 ? "0" : "") + date.getHours() + ":" + (date.getMinutes() < 10 ? "0" : "") + date.getMinutes();
+        		}
+        	}
+        
+        	public calFormat(date: Date, options: any): string {
+        		try {
+        			return new Intl.DateTimeFormat(this.calLocale(), options).format(date);
+        		}
+        		catch (e) {
+        			return this.calDayKey(date);
+        		}
+        	}
+        
+        	public calCapitalize(text: string): string {
+        		return text.length > 0 ? text.charAt(0).toLocaleUpperCase(this.calLocale()) + text.substring(1) : text;
+        	}
+        
+        	/** The title of a view: « Novembre 2026 », « 2 – 8 nov. 2026 ». */
+        	public calTitle(range: any, date: Date): string {
+        		if (range.view == "month") {
+        			return this.calCapitalize(this.calFormat(date, { month: "long", year: "numeric" }));
+        		}
+        		var first = range.days.length > 0 ? range.days[0] : range.start;
+        		var last = range.days.length > 0 ? range.days[range.days.length - 1] : this.calAddDays(range.end, -1);
+        		var options: any = { day: "numeric", month: "short", year: "numeric" };
+        		try {
+        			var format: any = new Intl.DateTimeFormat(this.calLocale(), options);
+        			if (typeof format.formatRange == "function") {
+        				return format.formatRange(first, last);
+        			}
+        		}
+        		catch (e) {
+        		}
+        		return this.calFormat(first, options) + " – " + this.calFormat(last, options);
+        	}
+        
+        	/** What the time of an entry says: « 11h00 », « 11h00 – 12h15 », the whole day, or the days it covers. */
+        	public calEntryTime(entry: any, texts: any): string {
+        		if (entry.allDay) {
+        			var lastDay = this.calAddDays(entry.until, -1);
+        			return this.calDayKey(lastDay) == this.calDayKey(entry.start) ? texts.allDay :
+        				this.calFormat(entry.start, { day: "numeric", month: "short" }) + " – " + this.calFormat(lastDay, { day: "numeric", month: "short" });
+        		}
+        		if (entry.end == null) {
+        			return this.calFormatTime(entry.start);
+        		}
+        		if (!this.calIsTimed(entry)) {
+        			return this.calFormat(entry.start, { day: "numeric", month: "short" }) + " " + this.calFormatTime(entry.start) + " – " +
+        				this.calFormat(entry.end, { day: "numeric", month: "short" }) + " " + this.calFormatTime(entry.end);
+        		}
+        		return this.calFormatTime(entry.start) + " – " + this.calFormatTime(entry.end);
+        	}
+        
+        	public calHostElement(): any {
+        		return this.calHost != null && this.calHost.nativeElement != null ? this.calHost.nativeElement : null;
+        	}
+        
+        	/** Whether the calendar is drawn narrow (a phone): its width under compactWidth. */
+        	public calIsCompact(): boolean {
+        		var host = this.calHostElement();
+        		var width = host != null ? host.clientWidth : 0;
+        		return width > 0 && width < this.calNumber(this.compactWidth, 600, 0, 4000);
+        	}
+        
+        	public calObserveSize(): void {
+        		var host = this.calHostElement();
+        		if (host == null || this.calResizeObserver != null || typeof ResizeObserver == "undefined") {
+        			return;
+        		}
+        		this.calResizeObserver = new ResizeObserver(() => {
+        			var compact = this.calIsCompact();
+        			if (compact != this.calCompact) {
+        				this.calQueueRender();
+        			}
+        		});
+        		this.calResizeObserver.observe(host);
+        	}
+        
+        	public calQueueRender(): void {
+        		if (this.calRenderTimer != null) {
+        			clearTimeout(this.calRenderTimer);
+        		}
+        		this.calRenderTimer = setTimeout(() => {
+        			this.calRenderTimer = null;
+        			this.calRender();
+        		}, 0);
+        	}
+        
+        	public calDestroy(): void {
+        		if (this.calRenderTimer != null) {
+        			clearTimeout(this.calRenderTimer);
+        			this.calRenderTimer = null;
+        		}
+        		if (this.calResizeObserver != null) {
+        			this.calResizeObserver.disconnect();
+        			this.calResizeObserver = null;
+        		}
+        	}
+        
+        	/** An element with its class and text (never HTML). */
+        	public calEl(tag: string, className: string, text?: string): any {
+        		var element = document.createElement(tag);
+        		if (className != "") {
+        			element.className = className;
+        		}
+        		if (text != null) {
+        			element.textContent = text;
+        		}
+        		return element;
+        	}
+        
+        	public calIcon(direction: string): any {
+        		var ns = "http://www.w3.org/2000/svg";
+        		var svg = document.createElementNS(ns, "svg");
+        		svg.setAttribute("viewBox", "0 0 24 24");
+        		svg.setAttribute("aria-hidden", "true");
+        		svg.setAttribute("focusable", "false");
+        		var path = document.createElementNS(ns, "path");
+        		path.setAttribute("d", direction == "previous" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7");
+        		path.setAttribute("fill", "none");
+        		path.setAttribute("stroke", "currentColor");
+        		path.setAttribute("stroke-width", "2");
+        		path.setAttribute("stroke-linecap", "round");
+        		path.setAttribute("stroke-linejoin", "round");
+        		svg.appendChild(path);
+        		return svg;
+        	}
+        
+        	/**
+        	 * The button of an entry: its time and its title, its color, chosen when its id is selectedId. A chip of a day (a month, the
+        	 * whole-day line of a week) shows the time an entry starts, on its first day only for an entry over several days.
+        	 */
+        	public calEntryButton(entry: any, texts: any, kind: string, day?: Date): any {
+        		var button = this.calEl("button", "c8o-cal__entry c8o-cal__entry--" + kind + (entry.allDay ? " is-all-day" : ""));
+        		button.type = "button";
+        		button.setAttribute("data-cal-entry", "" + entry.index);
+        		if (entry.color != "") {
+        			button.style.setProperty("--c8o-cal-entry-accent", entry.color);
+        			button.classList.add("has-color");
+        		}
+        		if (this.selectedId != null && ("" + this.selectedId) != "" && ("" + this.selectedId) == entry.id) {
+        			button.classList.add("is-selected");
+        			button.setAttribute("aria-pressed", "true");
+        		}
+        		var time = this.calEntryTime(entry, texts);
+        		if (kind == "chip") {
+        			var firstDay = day == null || this.calDayKey(day) == this.calDayKey(entry.start);
+        			time = entry.allDay || !firstDay ? "" : this.calFormatTime(entry.start);
+        		}
+        		if (time != "") {
+        			button.appendChild(this.calEl("span", "c8o-cal__entry-time", time));
+        		}
+        		button.appendChild(this.calEl("span", "c8o-cal__entry-title", entry.title));
+        		button.setAttribute("aria-label", this.calEntryTime(entry, texts) + " " + entry.title);
+        		button.title = (time != "" ? time + " " : "") + entry.title;
+        		return button;
+        	}
+        
+        	/** Draws the calendar: its bar (title, previous, today, next, views) and its view, then tells its range when it changed. */
+        	public calRender(): void {
+        		var host = this.calHostElement();
+        		if (host == null || typeof document == "undefined") {
+        			return;
+        		}
+        		var view = this.calCurrentView();
+        		var date = this.calCurrentDate();
+        		var range = this.calRange(view, date);
+        		var texts = this.calTexts();
+        		var entries = this.calEntries();
+        		this.calCompact = this.calIsCompact();
+        		this.calState = { view: view, range: range, entries: entries };
+        		var root = this.calEl("div", "c8o-cal c8o-cal--" + view + (this.calCompact ? " is-compact" : "") + (this.calBoolean(this.loading, false) ? " is-loading" : ""));
+        		root.setAttribute("role", "region");
+        		var title = this.calTitle(range, date);
+        		root.setAttribute("aria-label", (typeof this.ariaLabel == "string" && this.ariaLabel != "" ? this.ariaLabel + ", " : "") + title);
+        		root.setAttribute("aria-busy", this.calBoolean(this.loading, false) ? "true" : "false");
+        		root.appendChild(this.calBar(title, view, texts));
+        		root.appendChild(view == "week" ? (this.calCompact ? this.calWeekList(range, entries, texts) : this.calWeek(range, entries, texts)) : this.calMonth(range, entries, texts));
+        		// the keyboard focus stays on the same button when the calendar is drawn again (new entries, a date given back by the page)
+        		var focused = this.calFocusedSelector(host);
+        		host.textContent = "";
+        		host.appendChild(root);
+        		if (focused != null) {
+        			var again = host.querySelector(focused);
+        			if (again != null && typeof again.focus == "function") {
+        				again.focus();
+        			}
+        		}
+        		var key = view + "|" + this.calDayKey(range.start) + "|" + this.calDayKey(range.end);
+        		if (key != this.calLastRange) {
+        			this.calLastRange = key;
+        			this.RangeChanged.emit({ view: view, start: this.calDayKey(range.start), end: this.calDayKey(range.end), date: this.calDayKey(date), title: title });
+        		}
+        	}
+        
+        	public calBar(title: string, view: string, texts: any): any {
+        		var bar = this.calEl("div", "c8o-cal__bar");
+        		var heading = this.calEl("div", "c8o-cal__title", title);
+        		heading.setAttribute("role", "heading");
+        		heading.setAttribute("aria-level", "3");
+        		heading.setAttribute("aria-live", "polite");
+        		bar.appendChild(heading);
+        		var nav = this.calEl("div", "c8o-cal__nav");
+        		var previous = this.calEl("button", "c8o-cal__button c8o-cal__button--icon");
+        		previous.type = "button";
+        		previous.setAttribute("data-cal-action", "previous");
+        		previous.setAttribute("aria-label", texts.previous);
+        		previous.title = texts.previous;
+        		previous.appendChild(this.calIcon("previous"));
+        		var today = this.calEl("button", "c8o-cal__button c8o-cal__button--today", texts.today);
+        		today.type = "button";
+        		today.setAttribute("data-cal-action", "today");
+        		var next = this.calEl("button", "c8o-cal__button c8o-cal__button--icon");
+        		next.type = "button";
+        		next.setAttribute("data-cal-action", "next");
+        		next.setAttribute("aria-label", texts.next);
+        		next.title = texts.next;
+        		next.appendChild(this.calIcon("next"));
+        		nav.appendChild(previous);
+        		nav.appendChild(today);
+        		nav.appendChild(next);
+        		bar.appendChild(nav);
+        		var views = this.calViews();
+        		if (views.length > 1 && this.calBoolean(this.showViewSwitch, true)) {
+        			var group = this.calEl("div", "c8o-cal__views");
+        			group.setAttribute("role", "group");
+        			group.setAttribute("aria-label", texts.views);
+        			for (var name of views) {
+        				var button = this.calEl("button", "c8o-cal__button c8o-cal__view" + (name == view ? " is-active" : ""), texts[name]);
+        				button.type = "button";
+        				button.setAttribute("data-cal-view", name);
+        				button.setAttribute("aria-pressed", name == view ? "true" : "false");
+        				group.appendChild(button);
+        			}
+        			bar.appendChild(group);
+        		}
+        		return bar;
+        	}
+        
+        	public calWeekdayName(day: Date): string {
+        		return this.calCapitalize(this.calFormat(day, { weekday: this.calCompact ? "short" : "long" }));
+        	}
+        
+        	/** The month: the names of the days, then a line a week, each day its number and its entries (the first ones, then +N). */
+        	public calMonth(range: any, entries: any[], texts: any): any {
+        		var month = this.calEl("div", "c8o-cal__month");
+        		var columns = range.weeks.length > 0 ? range.weeks[0].length : 7;
+        		month.style.setProperty("--c8o-cal-columns", "" + columns);
+        		var head = this.calEl("div", "c8o-cal__weekdays");
+        		for (var day of (range.weeks[0] || [])) {
+        			head.appendChild(this.calEl("div", "c8o-cal__weekday", this.calWeekdayName(day)));
+        		}
+        		month.appendChild(head);
+        		var todayKey = this.calDayKey(new Date());
+        		var max = this.calNumber(this.maxEntriesPerDay, 3, 1, 50);
+        		for (var week of range.weeks) {
+        			var line = this.calEl("div", "c8o-cal__week");
+        			for (var day of week) {
+        				var key = this.calDayKey(day);
+        				var cell = this.calEl("div", "c8o-cal__day" + (day.getMonth() != range.month ? " is-other-month" : "") + (key == todayKey ? " is-today" : ""));
+        				cell.setAttribute("data-cal-day", key);
+        				var number = this.calEl("span", "c8o-cal__day-number", "" + day.getDate());
+        				number.setAttribute("aria-label", this.calFormat(day, { weekday: "long", day: "numeric", month: "long" }));
+        				cell.appendChild(number);
+        				var ofDay = this.calEntriesOfDay(entries, day);
+        				var list = this.calEl("div", "c8o-cal__day-entries");
+        				var shown = ofDay.length > max ? max - 1 : ofDay.length;
+        				for (var i = 0; i < shown; i++) {
+        					list.appendChild(this.calEntryButton(ofDay[i], texts, "chip", day));
+        				}
+        				if (ofDay.length > shown) {
+        					var more = this.calEl("button", "c8o-cal__more", texts.more.replace("{n}", "" + (ofDay.length - shown)));
+        					more.type = "button";
+        					more.setAttribute("data-cal-more", key);
+        					list.appendChild(more);
+        				}
+        				cell.appendChild(list);
+        				line.appendChild(cell);
+        			}
+        			month.appendChild(line);
+        		}
+        		return month;
+        	}
+        
+        	/** The week: the days in columns, a line for the whole-day entries, the grid of the hours with the entries placed by time. */
+        	public calWeek(range: any, entries: any[], texts: any): any {
+        		var week = this.calEl("div", "c8o-cal__week-view");
+        		week.style.setProperty("--c8o-cal-columns", "" + range.days.length);
+        		var todayKey = this.calDayKey(new Date());
+        		var head = this.calEl("div", "c8o-cal__week-head");
+        		head.appendChild(this.calEl("div", "c8o-cal__gutter"));
+        		for (var day of range.days) {
+        			var key = this.calDayKey(day);
+        			var cell = this.calEl("div", "c8o-cal__week-day" + (key == todayKey ? " is-today" : ""));
+        			cell.appendChild(this.calEl("span", "c8o-cal__week-day-name", this.calWeekdayName(day)));
+        			cell.appendChild(this.calEl("span", "c8o-cal__day-number", "" + day.getDate()));
+        			head.appendChild(cell);
+        		}
+        		week.appendChild(head);
+        		var timed = [];
+        		var allDay = this.calEl("div", "c8o-cal__all-day");
+        		allDay.appendChild(this.calEl("div", "c8o-cal__gutter c8o-cal__gutter--label", texts.allDay));
+        		var hasAllDay = false;
+        		for (var day of range.days) {
+        			var column = this.calEl("div", "c8o-cal__all-day-cell");
+        			for (var entry of this.calEntriesOfDay(entries, day)) {
+        				if (this.calIsTimed(entry)) {
+        					timed.push({ day: day, entry: entry });
+        				}
+        				else {
+        					hasAllDay = true;
+        					column.appendChild(this.calEntryButton(entry, texts, "chip", day));
+        				}
+        			}
+        			allDay.appendChild(column);
+        		}
+        		if (hasAllDay) {
+        			week.appendChild(allDay);
+        		}
+        		var hours = this.calHours(timed.map((item) => item.entry));
+        		var grid = this.calEl("div", "c8o-cal__hours");
+        		grid.style.setProperty("--c8o-cal-hours", "" + (hours.to - hours.from));
+        		var gutter = this.calEl("div", "c8o-cal__gutter c8o-cal__hour-labels");
+        		for (var hour = hours.from; hour < hours.to; hour++) {
+        			gutter.appendChild(this.calEl("div", "c8o-cal__hour-label", this.calFormatTime(new Date(2000, 0, 1, hour, 0))));
+        		}
+        		grid.appendChild(gutter);
+        		var span = (hours.to - hours.from) * 60;
+        		for (var day of range.days) {
+        			var key = this.calDayKey(day);
+        			var column = this.calEl("div", "c8o-cal__hour-column" + (key == todayKey ? " is-today" : ""));
+        			column.setAttribute("data-cal-day", key);
+        			var ofDay = timed.filter((item) => item.day == day).map((item) => item.entry);
+        			for (var placed of this.calLayoutDay(ofDay)) {
+        				var startMinutes = placed.entry.start.getHours() * 60 + placed.entry.start.getMinutes() - hours.from * 60;
+        				var duration = Math.max(30, (placed.to - placed.from) / 60000);
+        				var button = this.calEntryButton(placed.entry, texts, "block");
+        				button.style.top = (100 * startMinutes / span) + "%";
+        				button.style.height = (100 * Math.min(duration, span - startMinutes) / span) + "%";
+        				button.style.left = (100 * placed.column / placed.columns) + "%";
+        				button.style.width = (100 / placed.columns) + "%";
+        				if (duration < 45) {
+        					button.classList.add("is-short");
+        				}
+        				column.appendChild(button);
+        			}
+        			if (key == todayKey) {
+        				var now = new Date();
+        				var nowMinutes = now.getHours() * 60 + now.getMinutes() - hours.from * 60;
+        				if (nowMinutes >= 0 && nowMinutes <= span) {
+        					var line = this.calEl("div", "c8o-cal__now");
+        					line.style.top = (100 * nowMinutes / span) + "%";
+        					line.setAttribute("aria-hidden", "true");
+        					column.appendChild(line);
+        				}
+        			}
+        			grid.appendChild(column);
+        		}
+        		week.appendChild(grid);
+        		return week;
+        	}
+        
+        	/** The week on a narrow screen: a list of its days that have entries, each one with its entries. */
+        	public calWeekList(range: any, entries: any[], texts: any): any {
+        		var list = this.calEl("div", "c8o-cal__list");
+        		var todayKey = this.calDayKey(new Date());
+        		var any = false;
+        		for (var day of range.days) {
+        			var ofDay = this.calEntriesOfDay(entries, day);
+        			if (ofDay.length == 0) {
+        				continue;
+        			}
+        			any = true;
+        			var key = this.calDayKey(day);
+        			var section = this.calEl("div", "c8o-cal__list-day" + (key == todayKey ? " is-today" : ""));
+        			section.setAttribute("data-cal-day", key);
+        			section.appendChild(this.calEl("div", "c8o-cal__list-date", this.calCapitalize(this.calFormat(day, { weekday: "long", day: "numeric", month: "long" }))));
+        			for (var entry of ofDay) {
+        				section.appendChild(this.calEntryButton(entry, texts, "row"));
+        			}
+        			list.appendChild(section);
+        		}
+        		if (!any) {
+        			list.appendChild(this.calEl("div", "c8o-cal__empty", texts.empty));
+        		}
+        		return list;
+        	}
+        
+        	/** A click in the calendar: an entry (EntryClicked), +N (the week of that day), a button of the bar, a view. */
+        	public calOnClick(event: any): void {
+        		var target = event != null && event.target != null && typeof event.target.closest == "function" ? event.target : null;
+        		if (target == null || this.calState == null) {
+        			return;
+        		}
+        		var entryElement = target.closest("[data-cal-entry]");
+        		if (entryElement != null) {
+        			var index = +entryElement.getAttribute("data-cal-entry");
+        			var entry = this.calState.entries.find((candidate: any) => candidate.index == index);
+        			if (entry != null) {
+        				this.EntryClicked.emit({ id: entry.id, title: entry.title, start: entry.start.toISOString(), end: entry.end != null ? entry.end.toISOString() : null, allDay: entry.allDay, index: entry.index, data: entry.data });
+        			}
+        			return;
+        		}
+        		var moreElement = target.closest("[data-cal-more]");
+        		if (moreElement != null) {
+        			var day = this.calParseDate(moreElement.getAttribute("data-cal-more"));
+        			if (day != null && this.calViews().indexOf("week") >= 0) {
+        				this.calDate = day.date;
+        				this.calSetView("week");
+        			}
+        			return;
+        		}
+        		var viewElement = target.closest("[data-cal-view]");
+        		if (viewElement != null) {
+        			this.calSetView(viewElement.getAttribute("data-cal-view"));
+        			return;
+        		}
+        		var actionElement = target.closest("[data-cal-action]");
+        		if (actionElement != null) {
+        			this.calMove(actionElement.getAttribute("data-cal-action"));
+        		}
+        	}
+        
+        	/** Previous, next (a month or a week) or today. */
+        	public calMove(action: string): void {
+        		var date = this.calCurrentDate();
+        		var view = this.calCurrentView();
+        		if (action == "today") {
+        			this.calDate = this.calStartOfDay(new Date());
+        		}
+        		else if (action == "previous" || action == "next") {
+        			var step = action == "next" ? 1 : -1;
+        			this.calDate = view == "week" ? this.calAddDays(date, 7 * step) : new Date(date.getFullYear(), date.getMonth() + step, 1);
+        		}
+        		this.calRender();
+        		this.calFocusAction(action);
+        	}
+        
+        	public calSetView(view: string): void {
+        		if (this.calViews().indexOf(view) < 0) {
+        			return;
+        		}
+        		var changed = view != this.calCurrentView();
+        		this.calView = view;
+        		this.calRender();
+        		if (changed) {
+        			this.ViewChanged.emit({ view: view });
+        		}
+        		this.calFocusAction(null, view);
+        	}
+        
+        	/** The button of the calendar that holds the keyboard focus, as a selector of its equivalent once drawn again; null for none. */
+        	public calFocusedSelector(host: any): string {
+        		var active: any = typeof document != "undefined" ? document.activeElement : null;
+        		if (active == null || host == null || !host.contains(active) || typeof active.closest != "function") {
+        			return null;
+        		}
+        		for (var name of ["data-cal-action", "data-cal-view", "data-cal-entry", "data-cal-more"]) {
+        			var element = active.closest("[" + name + "]");
+        			if (element != null) {
+        				return "[" + name + "=\"" + ("" + element.getAttribute(name)).replace(/["\\]/g, "") + "\"]";
+        			}
+        		}
+        		return null;
+        	}
+        
+        	/** The keyboard stays on the button it pressed, the calendar being drawn again. */
+        	public calFocusAction(action: string, view?: string): void {
+        		var host = this.calHostElement();
+        		var selector = view != null ? "[data-cal-view=\"" + view + "\"]" : "[data-cal-action=\"" + action + "\"]";
+        		var button = host != null ? host.querySelector(selector) : null;
+        		if (button != null && typeof button.focus == "function") {
+        			button.focus();
+        		}
+        	}
+        	/*End_c8o_CompFunction*/
+        '
+↓entries [ngx.components.UICompVariable-1817060000001]: 
+  comment: '<p>The entries (array or JSON string): <code>[{&quot;id&quot;:1,&quot;title&quot;:&quot;Team meeting&quot;,&quot;start&quot;:&quot;2026-11-04T09:00:00Z&quot;,&quot;end&quot;:&quot;2026-11-04T10:30:00Z&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;data&quot;:{}}]</code>. start and end: an ISO date and time, a date alone (a whole day), a Date, milliseconds, dd/mm/yyyy [hh:mm] or a cell { value }; without end an entry is a single slot. color: a CSS color, a color of a choice of Baserow (blue, light-green...) or { color }. data comes back in EntryClicked.</p>'
+  value: '[{"id":1,"title":"Team meeting","start":"2026-11-04T09:00:00","end":"2026-11-04T10:30:00"},{"id":2,"title":"Training","start":"2026-11-05"}]'
+↓view [ngx.components.UICompVariable-1817060000002]: 
+  comment: '<p>The view shown first: <code>&#x27;month&#x27;</code> or <code>&#x27;week&#x27;</code> (one of views).</p>'
+  value: '''month'''
+↓views [ngx.components.UICompVariable-1817060000003]: 
+  comment: '<p>The views offered by the switch of the bar, the first one by default: <code>&#x27;month,week&#x27;</code>, <code>&#x27;week&#x27;</code>…</p>'
+  value: '''month,week'''
+↓showViewSwitch [ngx.components.UICompVariable-1817060000004]: 
+  comment: '<p>Shows the switch of the views when views offers more than one.</p>'
+  value: true
+↓date [ngx.components.UICompVariable-1817060000005]: 
+  comment: '<p>A day of the period shown first (ISO date, Date); today when empty.</p>'
+↓locale [ngx.components.UICompVariable-1817060000006]: 
+  comment: '<p>The language of the dates and of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>, <code>&#x27;zh-CN&#x27;</code>); the language of the page when empty.</p>'
+↓firstDay [ngx.components.UICompVariable-1817060000007]: 
+  comment: '<p>The first day of a week: 0 Sunday, 1 Monday (default)… 6 Saturday.</p>'
+  value: 1
+↓weekends [ngx.components.UICompVariable-1817060000008]: 
+  comment: '<p>Shows Saturday and Sunday; false shows Monday to Friday.</p>'
+  value: true
+↓startHour [ngx.components.UICompVariable-1817060000009]: 
+  comment: '<p>The first hour of the grid of a week (0–23); the grid widens to the entries of the week.</p>'
+  value: 8
+↓endHour [ngx.components.UICompVariable-1817060000010]: 
+  comment: '<p>The hour that ends the grid of a week (1–24); the grid widens to the entries of the week.</p>'
+  value: 20
+↓maxEntriesPerDay [ngx.components.UICompVariable-1817060000011]: 
+  comment: '<p>The entries a day of a month shows before a +N button that opens its week.</p>'
+  value: 3
+↓compactWidth [ngx.components.UICompVariable-1817060000012]: 
+  comment: '<p>Under this width in pixels (a phone), the week is a list of its days and the month is condensed.</p>'
+  value: 600
+↓selectedId [ngx.components.UICompVariable-1817060000013]: 
+  comment: '<p>The id of the entry shown as chosen.</p>'
+↓loading [ngx.components.UICompVariable-1817060000014]: 
+  comment: '<p>True while the entries are read: the calendar is dimmed and aria-busy.</p>'
+  value: false
+↓labels [ngx.components.UICompVariable-1817060000015]: 
+  comment: '<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;today&quot;:&quot;Today&quot;,&quot;month&quot;:&quot;Month&quot;,&quot;week&quot;:&quot;Week&quot;,&quot;previous&quot;:&quot;Previous&quot;,&quot;next&quot;:&quot;Next&quot;,&quot;more&quot;:&quot;+{n} more&quot;,&quot;empty&quot;:&quot;No entries&quot;,&quot;allDay&quot;:&quot;All day&quot;,&quot;views&quot;:&quot;View&quot;}</code></p>'
+  value: '{}'
+↓ariaLabel [ngx.components.UICompVariable-1817060000016]: 
+  comment: '<p>The name of the calendar for screen readers, before the period shown.</p>'
+↓EntryClicked [ngx.components.UICompEvent-1817060000030]: 
+  attrName: EntryClicked
+  comment: 'Fired when an entry is clicked (or Enter / Space on it): { id, title, start, end, allDay, index, data }.'
+↓RangeChanged [ngx.components.UICompEvent-1817060000031]: 
+  attrName: RangeChanged
+  comment: 'Fired when the period shown changes, and once drawn: { view, start (first day, YYYY-MM-DD), end (the day after the last one), date, title }.'
+↓ViewChanged [ngx.components.UICompEvent-1817060000032]: 
+  attrName: ViewChanged
+  comment: 'Fired when the respondent switches the view: { view }.'
+↓CalendarHost [ngx.components.UIElement-1817060000040]: 
+  comment: The element the calendar is drawn in
+  identifier: calHost
+  tagName: div
+  ↓AttrClass [ngx.components.UIAttribute-1817060000041]: 
+    attrName: class
+    attrValue: 
+      - xmlizable: 
+        - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
+        - MobileSmartSourceType: plain:c8o-cal-host
+↓Style [ngx.components.UIStyle-1817060000050]: 
+  comment: The look of the calendar, set by CSS variables
+  styleContent: 
+    - xmlizable: 
+      - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+      - com.twinsoft.convertigo.beans.common.FormatedContent: 
+        →: |
+          ':host {
+            display: block;
+          }
+          
+          .c8o-cal-host {
+            display: block;
+            width: 100%;
+            min-width: 0;
+          }
+          
+          :host ::ng-deep .c8o-cal {
+            --c8o-cal-border-color: var(--c8o-cal-border, color-mix(in srgb, var(--ion-text-color, #1f2937) 14%, transparent));
+            --c8o-cal-accent-color: var(--c8o-cal-accent, var(--ion-color-primary, #3880ff));
+            --c8o-cal-today-color: var(--c8o-cal-today, #e5484d);
+            --c8o-cal-surface: var(--c8o-cal-background, var(--ion-background-color, #ffffff));
+            --c8o-cal-muted: color-mix(in srgb, var(--c8o-cal-text, var(--ion-text-color, #1f2937)) 62%, transparent);
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            color: var(--c8o-cal-text, var(--ion-text-color, #1f2937));
+            background: var(--c8o-cal-surface);
+            border: 1px solid var(--c8o-cal-border-color);
+            border-radius: var(--c8o-cal-radius, 8px);
+            overflow: hidden;
+            font-size: 0.875rem;
+            line-height: 1.3;
+          }
+          
+          :host ::ng-deep .c8o-cal *,
+          :host ::ng-deep .c8o-cal *::before,
+          :host ::ng-deep .c8o-cal *::after {
+            box-sizing: border-box;
+          }
+          
+          :host ::ng-deep .c8o-cal__bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 0.75rem;
+            padding: 0.55rem 0.75rem;
+            background: var(--c8o-cal-header-background, color-mix(in srgb, var(--c8o-cal-accent-color) 7%, var(--c8o-cal-surface)));
+            color: var(--c8o-cal-header-color, inherit);
+            border-bottom: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__title {
+            flex: 1 1 10rem;
+            min-width: 0;
+            font-size: 1.15rem;
+            font-weight: 650;
+            line-height: 1.25;
+          }
+          
+          :host ::ng-deep .c8o-cal__nav,
+          :host ::ng-deep .c8o-cal__views {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__button {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 2rem;
+            margin: 0;
+            padding: 0 0.7rem;
+            border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+            border-radius: 6px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 0.85rem;
+            font-weight: 550;
+            cursor: pointer;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-cal__button:hover {
+            background: color-mix(in srgb, currentColor 8%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-cal__button:focus-visible,
+          :host ::ng-deep .c8o-cal__entry:focus-visible,
+          :host ::ng-deep .c8o-cal__more:focus-visible {
+            outline: 2px solid var(--c8o-cal-accent-color);
+            outline-offset: 1px;
+          }
+          
+          :host ::ng-deep .c8o-cal__button--icon {
+            width: 2rem;
+            padding: 0;
+          }
+          
+          :host ::ng-deep .c8o-cal__button--icon svg {
+            width: 1.1rem;
+            height: 1.1rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__views {
+            gap: 0;
+          }
+          
+          :host ::ng-deep .c8o-cal__view {
+            border-radius: 0;
+          }
+          
+          :host ::ng-deep .c8o-cal__view:first-child {
+            border-radius: 6px 0 0 6px;
+          }
+          
+          :host ::ng-deep .c8o-cal__view:last-child {
+            border-radius: 0 6px 6px 0;
+          }
+          
+          :host ::ng-deep .c8o-cal__view + .c8o-cal__view {
+            margin-left: -1px;
+          }
+          
+          :host ::ng-deep .c8o-cal__view.is-active {
+            background: var(--c8o-cal-accent-color);
+            border-color: var(--c8o-cal-accent-color);
+            color: var(--ion-color-primary-contrast, #ffffff);
+          }
+          
+          :host ::ng-deep .c8o-cal__weekdays,
+          :host ::ng-deep .c8o-cal__week {
+            display: grid;
+            grid-template-columns: repeat(var(--c8o-cal-columns, 7), minmax(0, 1fr));
+          }
+          
+          :host ::ng-deep .c8o-cal__weekdays {
+            background: var(--c8o-cal-days-background, transparent);
+            color: var(--c8o-cal-days-color, var(--c8o-cal-muted));
+            border-bottom: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__weekday {
+            padding: 0.45rem 0.25rem;
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-cal__week + .c8o-cal__week {
+            border-top: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__day {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            min-width: 0;
+            min-height: 6.5rem;
+            padding: 0.3rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__day + .c8o-cal__day {
+            border-left: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__day.is-other-month {
+            background: color-mix(in srgb, currentColor 3%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-cal__day.is-other-month .c8o-cal__day-number {
+            opacity: 0.45;
+          }
+          
+          :host ::ng-deep .c8o-cal__day-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            align-self: flex-start;
+            min-width: 1.6rem;
+            height: 1.6rem;
+            padding: 0 0.3rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+          }
+          
+          :host ::ng-deep .is-today > .c8o-cal__day-number {
+            background: var(--c8o-cal-today-color);
+            color: #ffffff;
+          }
+          
+          :host ::ng-deep .c8o-cal__day-entries,
+          :host ::ng-deep .c8o-cal__all-day-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry {
+            appearance: none;
+            display: flex;
+            align-items: baseline;
+            gap: 0.3rem;
+            width: 100%;
+            min-width: 0;
+            margin: 0;
+            padding: 2px 6px;
+            border: 0;
+            border-left: 3px solid var(--c8o-cal-entry-accent, var(--c8o-cal-accent-color));
+            border-radius: 4px;
+            background: var(--c8o-cal-entry-background, color-mix(in srgb, var(--c8o-cal-entry-accent, var(--c8o-cal-accent-color)) 13%, var(--c8o-cal-surface)));
+            color: var(--c8o-cal-entry-color, inherit);
+            font: inherit;
+            font-size: 0.78rem;
+            line-height: 1.3;
+            text-align: left;
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry:hover {
+            background: color-mix(in srgb, var(--c8o-cal-entry-accent, var(--c8o-cal-accent-color)) 22%, var(--c8o-cal-surface));
+          }
+          
+          :host ::ng-deep .c8o-cal__entry.is-selected {
+            box-shadow: inset 0 0 0 2px var(--c8o-cal-entry-accent, var(--c8o-cal-accent-color));
+          }
+          
+          :host ::ng-deep .c8o-cal__entry-time {
+            flex: none;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry-title {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-cal__more {
+            appearance: none;
+            align-self: flex-start;
+            margin: 0;
+            padding: 0 6px;
+            border: 0;
+            background: none;
+            color: var(--c8o-cal-accent-color);
+            font: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-decoration: underline;
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cal__week-head,
+          :host ::ng-deep .c8o-cal__all-day,
+          :host ::ng-deep .c8o-cal__hours {
+            display: grid;
+            grid-template-columns: 3.5rem repeat(var(--c8o-cal-columns, 7), minmax(0, 1fr));
+          }
+          
+          :host ::ng-deep .c8o-cal__week-head {
+            background: var(--c8o-cal-days-background, transparent);
+            color: var(--c8o-cal-days-color, inherit);
+            border-bottom: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__week-day {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            min-width: 0;
+            padding: 0.35rem 0.15rem;
+            border-left: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__week-day-name {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--c8o-cal-days-color, var(--c8o-cal-muted));
+          }
+          
+          :host ::ng-deep .c8o-cal__week-day > .c8o-cal__day-number {
+            align-self: center;
+            font-size: 0.95rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__all-day {
+            border-bottom: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__all-day-cell {
+            padding: 3px;
+            border-left: 1px solid var(--c8o-cal-border-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__gutter--label {
+            align-self: center;
+            padding: 3px 0.35rem 3px 0;
+            font-size: 0.68rem;
+            text-align: right;
+            color: var(--c8o-cal-muted);
+          }
+          
+          :host ::ng-deep .c8o-cal__hours {
+            height: calc(var(--c8o-cal-hours, 12) * var(--c8o-cal-hour-height, 3rem));
+          }
+          
+          :host ::ng-deep .c8o-cal__hour-labels {
+            display: grid;
+            grid-template-rows: repeat(var(--c8o-cal-hours, 12), minmax(0, 1fr));
+          }
+          
+          :host ::ng-deep .c8o-cal__hour-label {
+            padding: 2px 0.35rem 0 0;
+            font-size: 0.68rem;
+            text-align: right;
+            color: var(--c8o-cal-muted);
+            font-variant-numeric: tabular-nums;
+          }
+          
+          :host ::ng-deep .c8o-cal__hour-column {
+            position: relative;
+            min-width: 0;
+            border-left: 1px solid var(--c8o-cal-border-color);
+            background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--c8o-cal-hour-height, 3rem) - 1px), var(--c8o-cal-border-color) calc(var(--c8o-cal-hour-height, 3rem) - 1px), var(--c8o-cal-border-color) var(--c8o-cal-hour-height, 3rem));
+          }
+          
+          :host ::ng-deep .c8o-cal__hour-column.is-today {
+            background-color: color-mix(in srgb, var(--c8o-cal-accent-color) 5%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--block {
+            position: absolute;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+            overflow: hidden;
+            padding: 2px 4px;
+            box-shadow: inset 0 0 0 1px var(--c8o-cal-surface);
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--block .c8o-cal__entry-title {
+            white-space: normal;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--block.is-short {
+            flex-direction: row;
+            align-items: center;
+            gap: 0.3rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--block.is-short .c8o-cal__entry-title {
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--block.is-selected {
+            box-shadow: inset 0 0 0 2px var(--c8o-cal-entry-accent, var(--c8o-cal-accent-color));
+          }
+          
+          :host ::ng-deep .c8o-cal__now {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--c8o-cal-today-color);
+            pointer-events: none;
+            z-index: 2;
+          }
+          
+          :host ::ng-deep .c8o-cal__list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            padding: 0.65rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__list-day {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          }
+          
+          :host ::ng-deep .c8o-cal__list-date {
+            font-size: 0.85rem;
+            font-weight: 650;
+          }
+          
+          :host ::ng-deep .c8o-cal__list-day.is-today .c8o-cal__list-date {
+            color: var(--c8o-cal-today-color);
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--row {
+            flex-wrap: wrap;
+            padding: 6px 8px;
+            font-size: 0.875rem;
+          }
+          
+          :host ::ng-deep .c8o-cal__entry--row .c8o-cal__entry-title {
+            white-space: normal;
+          }
+          
+          :host ::ng-deep .c8o-cal__empty {
+            padding: 1.5rem 0.5rem;
+            text-align: center;
+            color: var(--c8o-cal-muted);
+          }
+          
+          :host ::ng-deep .c8o-cal.is-loading .c8o-cal__month,
+          :host ::ng-deep .c8o-cal.is-loading .c8o-cal__week-view,
+          :host ::ng-deep .c8o-cal.is-loading .c8o-cal__list {
+            opacity: 0.55;
+            transition: opacity 0.2s ease;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__bar {
+            padding: 0.45rem 0.5rem;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__title {
+            flex-basis: 100%;
+            font-size: 1rem;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__weekday {
+            font-size: 0.7rem;
+            padding: 0.35rem 0;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__day {
+            min-height: 4.25rem;
+            padding: 2px;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__day-number {
+            min-width: 1.35rem;
+            height: 1.35rem;
+            font-size: 0.72rem;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__entry--chip {
+            padding: 1px 3px;
+            border-left-width: 2px;
+            font-size: 0.68rem;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__month .c8o-cal__entry-time {
+            display: none;
+          }
+          
+          :host ::ng-deep .c8o-cal.is-compact .c8o-cal__more {
+            padding: 0 2px;
+            font-size: 0.68rem;
+          }
+          '

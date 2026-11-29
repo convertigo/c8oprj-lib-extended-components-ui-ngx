@@ -31,6 +31,7 @@ For more technical informations : [documentation](./project.md)
         - [agGrid](#aggrid)
         - [agGrid_CRUD](#aggrid_crud)
         - [angularxQRCode](#angularxqrcode)
+        - [calendar](#calendar)
         - [cardIO_sc](#cardio_sc)
         - [cyGraph](#cygraph)
         - [DropZoneComponent](#dropzonecomponent)
@@ -1542,6 +1543,163 @@ null
 ```
 
 </p></td>
+</tr>
+</table>
+
+#### calendar
+
+Shared component showing entries in a month or a week, with no third-party library.
+Month: the weeks of the month, each day its number and its first entries (+N opens its week). Week: the days in columns,
+a line for the whole-day entries and the grid of the hours (overlapping entries side by side); under compactWidth (a phone)
+the week is a list of its days. Previous, Today, Next and the switch of the views in its bar; dates and texts in the
+language of the page (Intl), Monday first by default. Entries are buttons (keyboard), drawn as text (never HTML).
+EntryClicked gives the entry clicked with its data, RangeChanged the period shown (to read only its entries).
+Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-background, --c8o-cal-text, --c8o-cal-border,
+--c8o-cal-radius, --c8o-cal-header-background, --c8o-cal-header-color, --c8o-cal-days-background, --c8o-cal-days-color,
+--c8o-cal-entry-background, --c8o-cal-entry-color, --c8o-cal-hour-height.
+
+**variables**
+
+<table>
+<tr>
+<th>name</th><th>comment</th>
+</tr>
+<tr>
+<td>ariaLabel</td><td><p>The name of the calendar for screen readers, before the period shown.</p></td>
+</tr>
+<tr>
+<td>compactWidth</td><td><p>Under this width in pixels (a phone), the week is a list of its days and the month is condensed.</p><p><b>Example:</b> 
+
+```
+600
+```
+
+</p></td>
+</tr>
+<tr>
+<td>date</td><td><p>A day of the period shown first (ISO date, Date); today when empty.</p></td>
+</tr>
+<tr>
+<td>endHour</td><td><p>The hour that ends the grid of a week (1–24); the grid widens to the entries of the week.</p><p><b>Example:</b> 
+
+```
+20
+```
+
+</p></td>
+</tr>
+<tr>
+<td>entries</td><td><p>The entries (array or JSON string): <code>[{&quot;id&quot;:1,&quot;title&quot;:&quot;Team meeting&quot;,&quot;start&quot;:&quot;2026-11-04T09:00:00Z&quot;,&quot;end&quot;:&quot;2026-11-04T10:30:00Z&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;data&quot;:{}}]</code>. start and end: an ISO date and time, a date alone (a whole day), a Date, milliseconds, dd/mm/yyyy [hh:mm] or a cell { value }; without end an entry is a single slot. color: a CSS color, a color of a choice of Baserow (blue, light-green...) or { color }. data comes back in EntryClicked.</p><p><b>Example:</b> 
+
+```
+[{"id":1,"title":"Team meeting","start":"2026-11-04T09:00:00","end":"2026-11-04T10:30:00"},{"id":2,"title":"Training","start":"2026-11-05"}]
+```
+
+</p></td>
+</tr>
+<tr>
+<td>firstDay</td><td><p>The first day of a week: 0 Sunday, 1 Monday (default)… 6 Saturday.</p><p><b>Example:</b> 
+
+```
+1
+```
+
+</p></td>
+</tr>
+<tr>
+<td>labels</td><td><p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;today&quot;:&quot;Today&quot;,&quot;month&quot;:&quot;Month&quot;,&quot;week&quot;:&quot;Week&quot;,&quot;previous&quot;:&quot;Previous&quot;,&quot;next&quot;:&quot;Next&quot;,&quot;more&quot;:&quot;+{n} more&quot;,&quot;empty&quot;:&quot;No entries&quot;,&quot;allDay&quot;:&quot;All day&quot;,&quot;views&quot;:&quot;View&quot;}</code></p><p><b>Example:</b> 
+
+```
+{}
+```
+
+</p></td>
+</tr>
+<tr>
+<td>loading</td><td><p>True while the entries are read: the calendar is dimmed and aria-busy.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p></td>
+</tr>
+<tr>
+<td>locale</td><td><p>The language of the dates and of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>, <code>&#x27;zh-CN&#x27;</code>); the language of the page when empty.</p></td>
+</tr>
+<tr>
+<td>maxEntriesPerDay</td><td><p>The entries a day of a month shows before a +N button that opens its week.</p><p><b>Example:</b> 
+
+```
+3
+```
+
+</p></td>
+</tr>
+<tr>
+<td>selectedId</td><td><p>The id of the entry shown as chosen.</p></td>
+</tr>
+<tr>
+<td>showViewSwitch</td><td><p>Shows the switch of the views when views offers more than one.</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p></td>
+</tr>
+<tr>
+<td>startHour</td><td><p>The first hour of the grid of a week (0–23); the grid widens to the entries of the week.</p><p><b>Example:</b> 
+
+```
+8
+```
+
+</p></td>
+</tr>
+<tr>
+<td>view</td><td><p>The view shown first: <code>&#x27;month&#x27;</code> or <code>&#x27;week&#x27;</code> (one of views).</p><p><b>Example:</b> 
+
+```
+&#x27;month&#x27;
+```
+
+</p></td>
+</tr>
+<tr>
+<td>views</td><td><p>The views offered by the switch of the bar, the first one by default: <code>&#x27;month,week&#x27;</code>, <code>&#x27;week&#x27;</code>…</p><p><b>Example:</b> 
+
+```
+&#x27;month,week&#x27;
+```
+
+</p></td>
+</tr>
+<tr>
+<td>weekends</td><td><p>Shows Saturday and Sunday; false shows Monday to Friday.</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p></td>
+</tr>
+</table>
+
+**events**
+
+<table>
+<tr>
+<th>name</th><th>comment</th>
+</tr>
+<tr>
+<td>EntryClicked</td><td>Fired when an entry is clicked (or Enter / Space on it): { id, title, start, end, allDay, index, data }.</td>
+</tr>
+<tr>
+<td>RangeChanged</td><td>Fired when the period shown changes, and once drawn: { view, start (first day, YYYY-MM-DD), end (the day after the last one), date, title }.</td>
+</tr>
+<tr>
+<td>ViewChanged</td><td>Fired when the respondent switches the view: { view }.</td>
 </tr>
 </table>
 
