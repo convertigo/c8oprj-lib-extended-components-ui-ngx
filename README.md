@@ -1554,9 +1554,12 @@ a line for the whole-day entries and the grid of the hours (overlapping entries 
 the week is a list of its days. Previous, Today, Next and the switch of the views in its bar; dates and texts in the
 language of the page (Intl), Monday first by default. Entries are buttons (keyboard), drawn as text (never HTML).
 EntryClicked gives the entry clicked with its data, RangeChanged the period shown (to read only its entries).
+detail (off by default): a click on an entry also shows its detail next to it (on a phone, in the page under it): its title,
+its day and time, its description (a text, or an HTML the page has sanitized, copied tag by tag through a list of
+presentation tags); Escape, its close button or a click outside close it.
 Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-background, --c8o-cal-text, --c8o-cal-border,
 --c8o-cal-radius, --c8o-cal-header-background, --c8o-cal-header-color, --c8o-cal-days-background, --c8o-cal-days-color,
---c8o-cal-entry-background, --c8o-cal-entry-color, --c8o-cal-hour-height.
+--c8o-cal-entry-background, --c8o-cal-entry-color, --c8o-cal-hour-height, --c8o-cal-detail-background, --c8o-cal-detail-color.
 
 **variables**
 
@@ -1580,6 +1583,15 @@ Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-bac
 <td>date</td><td><p>A day of the period shown first (ISO date, Date); today when empty.</p></td>
 </tr>
 <tr>
+<td>detail</td><td><p>A click on an entry also shows its detail next to it (under compactWidth, in the page under the entry): its title, its day and time and its description (<code>description</code>: a text; <code>descriptionHtml</code>: an HTML the page has sanitized, copied tag by tag through a list of presentation tags). Escape, its close button or a click outside close it. EntryClicked is still fired.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p></td>
+</tr>
+<tr>
 <td>endHour</td><td><p>The hour that ends the grid of a week (1–24); the grid widens to the entries of the week.</p><p><b>Example:</b> 
 
 ```
@@ -1589,7 +1601,7 @@ Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-bac
 </p></td>
 </tr>
 <tr>
-<td>entries</td><td><p>The entries (array or JSON string): <code>[{&quot;id&quot;:1,&quot;title&quot;:&quot;Team meeting&quot;,&quot;start&quot;:&quot;2026-11-04T09:00:00Z&quot;,&quot;end&quot;:&quot;2026-11-04T10:30:00Z&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;data&quot;:{}}]</code>. start and end: an ISO date and time, a date alone (a whole day), a Date, milliseconds, dd/mm/yyyy [hh:mm] or a cell { value }; without end an entry is a single slot. color: a CSS color, a color of a choice of Baserow (blue, light-green...) or { color }. data comes back in EntryClicked.</p><p><b>Example:</b> 
+<td>entries</td><td><p>The entries (array or JSON string): <code>[{&quot;id&quot;:1,&quot;title&quot;:&quot;Team meeting&quot;,&quot;start&quot;:&quot;2026-11-04T09:00:00Z&quot;,&quot;end&quot;:&quot;2026-11-04T10:30:00Z&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;data&quot;:{}}]</code>. start and end: an ISO date and time, a date alone (a whole day), a Date, milliseconds, dd/mm/yyyy [hh:mm] or a cell { value }; without end an entry is a single slot. color: a CSS color, a color of a choice of Baserow (blue, light-green...) or { color }. description (a text) or descriptionHtml (an HTML the page has sanitized) shows in the detail of an entry (detail). data comes back in EntryClicked.</p><p><b>Example:</b> 
 
 ```
 [{"id":1,"title":"Team meeting","start":"2026-11-04T09:00:00","end":"2026-11-04T10:30:00"},{"id":2,"title":"Training","start":"2026-11-05"}]
@@ -1607,7 +1619,7 @@ Its look follows CSS variables: --c8o-cal-accent, --c8o-cal-today, --c8o-cal-bac
 </p></td>
 </tr>
 <tr>
-<td>labels</td><td><p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;today&quot;:&quot;Today&quot;,&quot;month&quot;:&quot;Month&quot;,&quot;week&quot;:&quot;Week&quot;,&quot;previous&quot;:&quot;Previous&quot;,&quot;next&quot;:&quot;Next&quot;,&quot;more&quot;:&quot;+{n} more&quot;,&quot;empty&quot;:&quot;No entries&quot;,&quot;allDay&quot;:&quot;All day&quot;,&quot;views&quot;:&quot;View&quot;}</code></p><p><b>Example:</b> 
+<td>labels</td><td><p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;today&quot;:&quot;Today&quot;,&quot;month&quot;:&quot;Month&quot;,&quot;week&quot;:&quot;Week&quot;,&quot;previous&quot;:&quot;Previous&quot;,&quot;next&quot;:&quot;Next&quot;,&quot;more&quot;:&quot;+{n} more&quot;,&quot;empty&quot;:&quot;No entries&quot;,&quot;allDay&quot;:&quot;All day&quot;,&quot;views&quot;:&quot;View&quot;,&quot;close&quot;:&quot;Close&quot;}</code></p><p><b>Example:</b> 
 
 ```
 {}

@@ -48,7 +48,7 @@ const source = ts.transpileModule("class Calendar {\n" + section("CompDeclaratio
 	"ngAfterViewInit() {\n" + section("CompAfterViewInit") + "\n}\n" +
 	"ngOnDestroy() {\n" + section("CompFinalization") + "\n}\n" +
 	section("CompFunction") + "\n}\nmodule.exports = Calendar;", { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText;
-const sandbox = { module: { exports: {} }, document, window, navigator: dom.window.navigator, ResizeObserver: undefined, Intl, Date, Math, JSON, setTimeout, clearTimeout, console };
+const sandbox = { module: { exports: {} }, document, window, navigator: dom.window.navigator, DOMParser: dom.window.DOMParser, ResizeObserver: undefined, Intl, Date, Math, JSON, setTimeout, clearTimeout, console };
 require("node:vm").runInNewContext(source, sandbox);
 const Calendar = sandbox.module.exports;
 
@@ -72,7 +72,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const texts = (calendar, selector) => Array.from(host(calendar).querySelectorAll(selector)).map((element) => element.textContent);
 
 test("the YAML declares the inputs, the events and the host the code uses", () => {
-	for (const input of ["entries", "view", "views", "showViewSwitch", "date", "locale", "firstDay", "weekends", "startHour", "endHour", "maxEntriesPerDay", "compactWidth", "selectedId", "loading", "labels", "ariaLabel"]) {
+	for (const input of ["entries", "view", "views", "showViewSwitch", "date", "locale", "firstDay", "weekends", "startHour", "endHour", "maxEntriesPerDay", "compactWidth", "selectedId", "loading", "labels", "ariaLabel", "detail"]) {
 		assert.match(YAML, new RegExp("\\n↓" + input + " \\[ngx\\.components\\.UICompVariable-\\d+\\]: \\n"), input);
 	}
 	for (const event of ["EntryClicked", "RangeChanged", "ViewChanged"]) {
@@ -331,4 +331,153 @@ test("the keyboard focus stays on its button when the calendar is drawn again (a
 	cal.ngOnChanges({ entries: {} });
 	await new Promise((resolve) => setTimeout(resolve, 5));
 	assert.equal(document.activeElement, document.body);
+});
+
+// the detail of an entry (detail input): a dialog next to its button, its title, its day and time, its description
+// a calendar that listens to its clicks, as once ngAfterViewInit ran
+function listening(inputs, width) {
+	const cal = calendar(inputs, width);
+	cal.ngAfterViewInit();
+	clearTimeout(cal.calRenderTimer);
+	cal.calRenderTimer = null;
+	return cal;
+}
+const press = (target) => target.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+const key = (name) => document.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }));
+const detailEntries = [
+	{ id: 1, title: "Atelier A", start: "2026-11-18T10:00:00", end: "2026-11-18T11:30:00", color: "#2b78e4", description: "Salle 1\nApportez un ordinateur", data: { row: 1 } },
+	{ id: 2, title: "Séminaire", start: "2026-11-19", data: { row: 2 } },
+	{ id: 3, title: "Riche", start: "2026-11-20T14:00:00", descriptionHtml: "<p>Un <strong>texte</strong> <em>riche</em></p><ul><li>un</li></ul>", data: { row: 3 } }
+];
+
+test("detail is off by default: a click on an entry tells it, no detail is shown and the entries announce no popup", () => {
+	const cal = listening({ date: "2026-11-18", entries: detailEntries });
+	const entry = host(cal).querySelector("[data-cal-entry=\"0\"]");
+	assert.equal(entry.getAttribute("aria-haspopup"), null);
+	entry.click();
+	assert.equal(cal.EntryClicked.events.length, 1);
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	assert.equal(cal.calDetailListeners, null);
+});
+
+test("detail: a click shows the title, the day and time and the description of the entry next to it, and still tells the entry", () => {
+	const cal = listening({ date: "2026-11-18", entries: detailEntries, detail: true });
+	const entry = () => host(cal).querySelector("[data-cal-entry=\"0\"]");
+	assert.equal(entry().getAttribute("aria-haspopup"), "dialog");
+	assert.equal(entry().getAttribute("aria-expanded"), "false");
+	entry().click();
+	assert.deepEqual(plain(cal.EntryClicked.events.map((event) => event.id)), ["1"], "the click still chooses the entry");
+	const dialog = host(cal).querySelector(".c8o-cal__detail");
+	assert.ok(dialog != null && !dialog.classList.contains("is-sheet"));
+	assert.equal(dialog.getAttribute("role"), "dialog");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-title").textContent, "Atelier A");
+	assert.equal(dialog.getAttribute("aria-labelledby"), host(cal).querySelector(".c8o-cal__detail-title").id);
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-when").textContent, "Mercredi 18 novembre · 10h00 – 11h30");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-description").textContent, "Salle 1\nApportez un ordinateur", "a text stays text, its lines kept by the style");
+	assert.equal(dialog.getAttribute("aria-describedby").split(" ").length, 2);
+	assert.equal(dialog.style.getPropertyValue("--c8o-cal-entry-accent"), "#2b78e4");
+	assert.equal(entry().getAttribute("aria-expanded"), "true");
+	const close = host(cal).querySelector("[data-cal-detail-close]");
+	assert.equal(close.getAttribute("aria-label"), "Fermer");
+	assert.equal(document.activeElement, close, "the keyboard goes to its close button");
+	// a click inside it keeps it, as a press inside it
+	host(cal).querySelector(".c8o-cal__detail-when").click();
+	press(host(cal).querySelector(".c8o-cal__detail-when"));
+	assert.ok(host(cal).querySelector(".c8o-cal__detail") != null);
+	assert.equal(cal.EntryClicked.events.length, 1);
+	// drawn again (new entries, a date given back by the page): it stays, its close button keeps the keyboard
+	cal.calRender();
+	assert.ok(host(cal).querySelector(".c8o-cal__detail") != null);
+	assert.equal(document.activeElement, host(cal).querySelector("[data-cal-detail-close]"));
+	// its close button closes it and gives the keyboard back to the entry
+	host(cal).querySelector("[data-cal-detail-close]").click();
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	assert.equal(document.activeElement, entry());
+	assert.equal(entry().getAttribute("aria-expanded"), "false");
+	assert.equal(cal.calDetailListeners, null, "no listener left on the page");
+});
+
+test("detail: Escape closes it and gives the keyboard back to its entry; a press outside closes it; another entry shows its own", () => {
+	const cal = listening({ date: "2026-11-18", entries: detailEntries, detail: true });
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	key("Escape");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	assert.equal(document.activeElement, host(cal).querySelector("[data-cal-entry=\"0\"]"));
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	// another entry: the press does not close, its click shows its detail
+	const other = host(cal).querySelector("[data-cal-entry=\"1\"]");
+	press(other);
+	other.click();
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-title").textContent, "Séminaire");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-when").textContent, "Jeudi 19 novembre · Toute la journée");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-description"), null, "no description: no empty block");
+	assert.equal(host(cal).querySelectorAll(".c8o-cal__detail").length, 1);
+	// a press outside the calendar closes it
+	const outside = document.createElement("button");
+	document.body.appendChild(outside);
+	press(outside);
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	assert.equal(cal.calDetailListeners, null);
+	// another period: the detail of an entry no longer shown closes
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	host(cal).querySelector("[data-cal-action=\"next\"]").click();
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	assert.equal(cal.calDetailListeners, null);
+	// detail turned off by the page: it closes
+	host(cal).querySelector("[data-cal-action=\"previous\"]").click();
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	cal.detail = false;
+	cal.calRender();
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	// the component destroyed: no listener left
+	cal.detail = true;
+	cal.calRender();
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	cal.ngOnDestroy();
+	assert.equal(cal.calDetailListeners, null);
+});
+
+test("detail on a phone: in the page under its entry (a list of days) or under its week (a month), a press elsewhere closes it", () => {
+	const cal = listening({ date: "2026-11-18", view: "week", entries: detailEntries, detail: true }, 390);
+	const entry = host(cal).querySelector("[data-cal-entry=\"0\"]");
+	entry.click();
+	const dialog = host(cal).querySelector(".c8o-cal__detail");
+	assert.ok(dialog.classList.contains("is-inline"));
+	assert.equal(dialog.previousElementSibling, host(cal).querySelector("[data-cal-entry=\"0\"]"), "right under its entry");
+	assert.equal(host(cal).querySelector(".c8o-cal__detail-backdrop"), null, "no layer over the page");
+	assert.equal(dialog.style.left, "", "not placed over the page");
+	press(host(cal).querySelector(".c8o-cal__title"));
+	assert.equal(host(cal).querySelector(".c8o-cal__detail"), null);
+	// a month: under the week of the entry
+	const month = listening({ date: "2026-11-18", entries: detailEntries, detail: true }, 390);
+	month.calOnClick({ target: host(month).querySelector("[data-cal-entry=\"0\"]") });
+	const below = host(month).querySelector(".c8o-cal__detail");
+	assert.ok(below.previousElementSibling.classList.contains("c8o-cal__week"));
+	assert.ok(below.previousElementSibling.querySelector("[data-cal-entry=\"0\"]") != null, "under the week of the entry");
+});
+
+test("detail: a descriptionHtml shows its presentation tags; scripts, handlers, images, frames, styles that load and other links are left out", () => {
+	const html = "<h2 style=\"font-size:1.3em\">Titre</h2><p>Un <strong>texte</strong> <em>riche</em> <a href=\"https://example.org/a\">lien</a>"
+		+ " <a href=\"javascript:alert(1)\">piège</a> <a href=\"data:text/html,x\">donnée</a></p>"
+		+ "<script>window.hacked = true</script><img src=\"x\" onerror=\"window.hacked = true\"><iframe src=\"https://example.org\"></iframe>"
+		+ "<ul><li onclick=\"window.hacked = true\">un</li></ul><span style=\"background:url(https://example.org/t.png)\">fond</span><custom-tag>texte gardé</custom-tag>"
+		+ "<span class=\"c8o-long-text\" style=\"white-space:pre-line\">ligne 1\nligne 2</span>";
+	const cal = listening({ date: "2026-11-18", entries: [{ id: 1, title: "Riche", start: "2026-11-18T10:00:00", descriptionHtml: html }], detail: true });
+	host(cal).querySelector("[data-cal-entry=\"0\"]").click();
+	const description = host(cal).querySelector(".c8o-cal__detail-description");
+	assert.ok(description.classList.contains("is-rich"));
+	assert.equal(description.querySelector("h2").getAttribute("style"), "font-size:1.3em");
+	assert.equal(description.querySelector("strong").textContent, "texte");
+	assert.equal(description.querySelector("em").textContent, "riche");
+	const links = Array.from(description.querySelectorAll("a"));
+	assert.deepEqual(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")]), [
+		["lien", "https://example.org/a", "_blank", "noopener noreferrer"], ["piège", null, null, null], ["donnée", null, null, null]]);
+	assert.equal(description.querySelector("script, img, iframe, custom-tag"), null);
+	assert.ok(!description.textContent.includes("hacked"), "the text of a script is left out");
+	assert.equal(description.querySelector("li").getAttribute("onclick"), null);
+	assert.equal(Array.from(description.querySelectorAll("span")).find((span) => span.textContent == "fond").getAttribute("style"), null, "a style that loads is left out");
+	assert.ok(description.textContent.includes("texte gardé"), "an unknown tag gives its text");
+	assert.equal(description.querySelector(".c8o-long-text").getAttribute("style"), "white-space:pre-line");
+	assert.equal(window.hacked, undefined);
+	assert.doesNotMatch(code, /innerHTML|insertAdjacentHTML|outerHTML/, "never written as HTML: read in an inert document, copied tag by tag");
 });
