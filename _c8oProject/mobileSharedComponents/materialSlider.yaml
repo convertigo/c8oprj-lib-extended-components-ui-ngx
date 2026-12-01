@@ -193,6 +193,13 @@ scriptContent:
         - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
         - MobileSmartSourceType: script:this.step
     comment: Attr2 (UIAttribute).
+  ↓AttrDisabled [ngx.components.UIAttribute-1914200002001]: 
+    attrName: '[disabled]'
+    attrValue: 
+      - xmlizable: 
+        - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
+        - MobileSmartSourceType: 'script:this.disabled === true || this.disabled === ''true'''
+    comment: the slider is disabled (mouse, touch and keys) when the input disabled is true; false by default
   ↓Attr3 [ngx.components.UIAttribute-1662984476980]: 
     attrName: '[discrete]'
     attrValue: 
@@ -416,3 +423,6 @@ scriptContent:
 ↓tickLabelInterval [ngx.components.UICompVariable-1811000000003]: 
   comment: '<p>number: null (default) or an interval. When greater than 0, the values min, min + tickLabelInterval, min + 2 × tickLabelInterval... and max are written under the bar, each centered under its position, whatever the step. When the bar is too narrow for all of them, one value in 2, 3... is shown, the first and the last always. The values take the format of the value near the thumb (10000 and more in k). Empty, 0 or not a number: no values, the slider looks as before.</p><p><b>Example:</b> <code>25</code></p>'
   value: null
+↓disabled [ngx.components.UICompVariable-1914200002002]: 
+  comment: '<p>boolean: false (default) or true. True disables the slider: its thumb no longer moves with the mouse, a touch or the keys, its value stays shown (a read-only answer).</p><p><b>Example:</b> <code>false</code></p>'
+  value: false
