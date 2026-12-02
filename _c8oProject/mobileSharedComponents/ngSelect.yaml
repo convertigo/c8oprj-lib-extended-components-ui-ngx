@@ -28,15 +28,21 @@ comment: |
         - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
         - com.twinsoft.convertigo.beans.common.FormatedContent: 
           →: |
-            		try {
+            '		try {
             			page.local.defaultKeyDownFn = (e)=>{return true};
-            			page.local.defaultCompareWith = (a, b) => a === b;
+            			page.local.defaultCompareWith = (a, b) => 			{
+            							const k = page.bindValue;
+            							if (!k) return a === b;
+            							const va = (a !== null && typeof a === ''object'') ? a[k] : a;
+            							const vb = (b !== null && typeof b === ''object'') ? b[k] : b;
+            							return va == vb;
+            						};
             		} catch (e) {
             		
             		} finally {
             			return;
             		}
-            
+            '
     build_styles: 
       - xmlizable: 
         - ↑classname: com.twinsoft.convertigo.beans.common.XMLVector
