@@ -180,7 +180,7 @@ comment: |
     attrValue: 
       - xmlizable: 
         - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
-        - MobileSmartSourceType: script:this.compareWith ?? this.local.defaultCompareWith
+        - MobileSmartSourceType: 'script:this.compareWith ?? (this.bindValue ? undefined : this.local.defaultCompareWith)'
     comment: Attr10 (UIAttribute).
   ↓Attr11 [ngx.components.UIAttribute-1741619592636]: 
     attrName: '[dropdownPosition]'
