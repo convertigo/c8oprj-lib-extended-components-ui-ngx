@@ -319,8 +319,12 @@ test("the keyboard focus stays on its button when the calendar is drawn again (a
 	assert.equal(document.activeElement, host(cal).querySelector("[data-cal-action=\"previous\"]"), "Previous keeps the focus");
 	cal.calOnClick({ target: document.activeElement });
 	assert.equal(host(cal).querySelector(".c8o-cal__title").textContent, "Septembre 2026");
-	// an entry focused keeps it when the entries come again
-	cal.calOnClick({ target: host(cal).querySelector("[data-cal-action=\"today\"]") });
+	// an entry focused keeps it when the entries come again (back to the month of the entry by the page, not by Today,
+	// which shows the month of the day the test runs)
+	cal.date = "2026-11-18";
+	cal.ngOnChanges({ date: {} });
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal(host(cal).querySelector(".c8o-cal__title").textContent, "Novembre 2026");
 	host(cal).querySelector("[data-cal-entry=\"0\"]").focus();
 	cal.entries = [{ id: 1, title: "A", start: "2026-11-18T10:00:00" }];
 	cal.ngOnChanges({ entries: {} });
