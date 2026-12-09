@@ -1,7 +1,7 @@
 comment: |
   'This Shared component wraps the ag-grid component. Most of the properties and events are supported. Please see https://www.ag-grid.com/ for more details.
   
-  Display options (off by default): truncateText shows each cell on one line, cut with an ellipsis at the width of its column, the whole content in a tooltip on hover or keyboard focus; maxColumnCharacters keeps the columns no wider than a number of characters after each sizing pass, a column resized by the user keeps its width; stickyHeader keeps the header row on screen while the page scrolls the rows of the grid, at stickyHeaderTop.
+  Display options (off by default): truncateText shows each cell on one line, cut with an ellipsis at the width of its column, the whole content in a tooltip on hover or keyboard focus; maxColumnCharacters keeps the columns no wider than a number of characters after each sizing pass, a column resized by the user keeps its width; stickyHeader keeps the header row on screen while the page scrolls the rows of the grid, at stickyHeaderTop; visibleHorizontalScrollbar keeps a classic horizontal scrollbar under the rows as long as columns overflow on the right, also where the scrollbars are overlay bars that only show on hover or while scrolling; headerTooltips shows the whole label of a header cut at the width of its column in a tooltip on hover or keyboard focus.
   
   Rows and columns (off by default): rowId gives the identity of a row (read when the grid is created), so that a new list of rows updates the rows of the same identity instead of drawing every row again (each row keeps its place, its height and its selection); columnStyles sets the alignment and the padding of the cells of some columns (align left, center or right, paddingLeft and paddingRight in pixels), their header aligned the same way.
   
@@ -628,6 +628,18 @@ scriptContent:
         		return this.filterOnMenuButton === true || this.filterOnMenuButton === "true";
         	}
         
+        	// visibleHorizontalScrollbar, off by default: the horizontal scrollbar of the grid is a classic bar, drawn as long as
+        	// columns overflow on the right, instead of an overlay bar that only shows on hover or while scrolling (DisplayOptionsStyle).
+        	isAgGridVisibleHorizontalScrollbar(): boolean {
+        		return this.visibleHorizontalScrollbar === true || this.visibleHorizontalScrollbar === "true";
+        	}
+        
+        	// headerTooltips, off by default: a header whose label is cut at the width of its column shows the whole label in the
+        	// tooltip of the cut cells (showAgGridCellPreview), on hover or keyboard focus.
+        	isAgGridHeaderTooltips(): boolean {
+        		return this.headerTooltips === true || this.headerTooltips === "true";
+        	}
+        
         	// filterModel, off by default (null): the filter model of the columns (the object getFilterModel gives) applied when the
         	// grid is ready and each time the input changes. A grid built again (its page left and shown again) gets back the filters
         	// its columns had, which the application kept from filterChanged. An empty object clears them. The model in force is not
@@ -695,12 +707,54 @@ scriptContent:
         		return this.getAgGridFontFamily(this.cellFontFamily) != null || this.getAgGridFontSize(this.cellFontSize) != null;
         	}
         
+        	// headerTooltips: a header of a column or of a group of columns (not a cell of the rows)
+        	isAgGridHeaderElement(element: any): boolean {
+        		const classes = element?.classList;
+        		return classes != null && (classes.contains("ag-header-cell") || classes.contains("ag-header-group-cell"));
+        	}
+        
+        	// The tooltip of an element of the grid may show: a cell while truncateText is true, a header while headerTooltips is true
+        	isAgGridPreviewOn(element: any): boolean {
+        		return this.isAgGridHeaderElement(element) ? this.isAgGridHeaderTooltips() : this.isAgGridTruncateText();
+        	}
+        
+        	// headerTooltips: the whole label of a header cut at the width of its column, null when the header shows all of it (a
+        	// label on several lines, wrapHeaderText) or when its column has a headerTooltip of its own, which AG Grid shows. The label
+        	// is the element a header component marks with the class aggrid-header-line, else the text AG Grid writes.
+        	getAgGridHeaderPreviewContent(header: any): string {
+        		const label = header?.querySelector?.(".aggrid-header-line") ?? header?.querySelector?.(".ag-header-cell-text") ?? header?.querySelector?.(".ag-header-group-text");
+        		if (label == null || !(label.scrollWidth > label.clientWidth + 1) || this.getAgGridHeaderOwnTooltip(header) != null) {
+        			return null;
+        		}
+        		const text = ("" + (label.textContent ?? "")).trim();
+        		return text != "" ? text : null;
+        	}
+        
+        	// headerTooltips: the headerTooltip of the column definition (or of the group) of a header, null when it has none
+        	getAgGridHeaderOwnTooltip(header: any): any {
+        		try {
+        			const id = header?.getAttribute?.("col-id");
+        			if (id == null || this.api == null) {
+        				return null;
+        			}
+        			const tooltip = header.classList.contains("ag-header-group-cell") ? this.api.getColumnGroup?.(id)?.getColGroupDef?.()?.headerTooltip : this.api.getColumn?.(id)?.getColDef?.()?.headerTooltip;
+        			return tooltip != null && ("" + tooltip).trim() != "" ? tooltip : null;
+        		}
+        		catch (e) {
+        			return null;
+        		}
+        	}
+        
         	// truncateText: the whole content of a cell cut at the width of its column, null when the cell shows all of it. The
         	// line is the element a cell renderer marks with the class aggrid-cell-line, else the value of the cell (the text
         	// AG Grid writes); the content is the data-aggrid-full-text attribute a renderer may give, else the text of the line.
+        	// A header gives its whole label (headerTooltips).
         	getAgGridCellPreviewContent(cell: any): string {
         		if (cell == null) {
         			return null;
+        		}
+        		if (this.isAgGridHeaderElement(cell)) {
+        			return this.getAgGridHeaderPreviewContent(cell);
         		}
         		const line = cell.querySelector?.(".aggrid-cell-line") ?? cell.querySelector?.(".ag-cell-value") ?? cell;
         		if (!(line.scrollWidth > line.clientWidth + 1)) {
@@ -713,9 +767,10 @@ scriptContent:
         
         	// truncateText: shows the whole content of a cut cell in a tooltip of the body of the document (the boxes of the grid
         	// do not clip it), under the cell, above it at the bottom of the window; the cell is described by it (aria-describedby).
-        	// source: "hover" (the mouse rests on the cell) or "focus" (the keyboard or a touch gave it the focus).
+        	// source: "hover" (the mouse rests on the cell) or "focus" (the keyboard or a touch gave it the focus). headerTooltips:
+        	// the same for the whole label of a cut header.
         	showAgGridCellPreview(cell: any, source: string): void {
-        		const text = this.isAgGridTruncateText() ? this.getAgGridCellPreviewContent(cell) : null;
+        		const text = this.isAgGridPreviewOn(cell) ? this.getAgGridCellPreviewContent(cell) : null;
         		if (text == null) {
         			if (cell == this.agGridCellPreviewCell) {
         				this.hideAgGridCellPreview();
@@ -776,19 +831,23 @@ scriptContent:
         
         	// truncateText: listened once on the element of the grid (gridReady). The mouse resting on a cut cell (300 ms), the
         	// focus moved to it by the keyboard (arrows of the grid, Tab) or a touch shows its whole content; leaving the cell,
-        	// Escape or a scroll hides it. While truncateText is false nothing shows.
+        	// Escape or a scroll hides it. While truncateText is false nothing shows. headerTooltips: the same for a cut header,
+        	// except while a button of the mouse is down (a column dragged or resized), and a press on the header hides it.
         	listenAgGridCellPreview(host: any): void {
         		if (host == null || host.__aggridCellPreview == true) {
         			return;
         		}
         		host.__aggridCellPreview = true;
-        		const cellOf = (event: any): any => event?.target?.closest?.(".ag-cell") ?? null;
+        		const cellOf = (event: any): any => event?.target?.closest?.(".ag-cell, .ag-header-cell, .ag-header-group-cell") ?? null;
         		host.addEventListener("pointerdown", (event: any) => {
         			this.agGridCellPreviewPointer = event?.pointerType ?? "";
+        			if (this.agGridCellPreviewSource == "hover" && this.isAgGridHeaderElement(this.agGridCellPreviewCell)) {
+        				this.hideAgGridCellPreview();
+        			}
         		});
         		host.addEventListener("mouseover", (event: any) => {
         			const cell = cellOf(event);
-        			if (cell == null || cell == this.agGridCellPreviewCell || !this.isAgGridTruncateText()) {
+        			if (cell == null || cell == this.agGridCellPreviewCell || !this.isAgGridPreviewOn(cell) || (event?.buttons > 0 && this.isAgGridHeaderElement(cell))) {
         				return;
         			}
         			clearTimeout(this.agGridCellPreviewTimer);
@@ -806,7 +865,7 @@ scriptContent:
         		});
         		host.addEventListener("focusin", (event: any) => {
         			const cell = cellOf(event);
-        			if (cell == null || !this.isAgGridTruncateText()) {
+        			if (cell == null || !this.isAgGridPreviewOn(cell)) {
         				return;
         			}
         			let keyboard = false;
@@ -3627,6 +3686,13 @@ scriptContent:
           - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
           - MobileSmartSourceType: script:this.isAgGridFilterOnMenuButton()
       comment: 'filterOnMenuButton: a filtered column shows it on the button of its menu, one icon per header (DisplayOptionsStyle).'
+    ↓AttrVisibleHorizontalScrollbar [ngx.components.UIAttribute-1854100000001]: 
+      attrName: '[class.aggrid-visible-hscroll]'
+      attrValue: 
+        - xmlizable: 
+          - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
+          - MobileSmartSourceType: script:this.isAgGridVisibleHorizontalScrollbar()
+      comment: 'visibleHorizontalScrollbar: a classic horizontal scrollbar, drawn as long as columns overflow on the right (DisplayOptionsStyle).'
     ↓AttrStickyHeaderTop [ngx.components.UIAttribute-1810000000003]: 
       attrName: '[style.--aggrid-sticky-header-top]'
       attrValue: 
@@ -3684,7 +3750,7 @@ scriptContent:
           - MobileSmartSourceType: script:this.getAgGridFontSize(this.cellFontSize)
       comment: 'cellFontSize: the font size of the cells, null for the font of the theme.'
     ↓DisplayOptionsStyle [ngx.components.UIStyle-1810000000004]: 
-      comment: The display options truncateText, stickyHeader, externalPagination and the fonts of the header and of the cells. Their classes are only set while the options are set.
+      comment: The display options truncateText, stickyHeader, externalPagination, visibleHorizontalScrollbar and the fonts of the header and of the cells. Their classes are only set while the options are set.
       styleContent: 
         - xmlizable: 
           - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
@@ -3821,6 +3887,61 @@ scriptContent:
               &.aggrid-cell-font ::ng-deep .ag-row {
               	font-family: var(--aggrid-cell-font-family, var(--ag-font-family));
               	font-size: var(--aggrid-cell-font-size, var(--ag-font-size));
+              }
+              // visibleHorizontalScrollbar: the horizontal scrollbar of the grid is a classic bar, drawn as long as columns overflow on
+              // the right (AG Grid hides it otherwise), under the rows, with colors of its own: a style of the page that hides the
+              // scrollbars until hover (scrollbar-color: transparent) does not hide it. AG Grid measures overlay scrollbars (macOS, Windows
+              // 11, mobiles) 0 wide: it then lays the bar over the last row (ag-scrollbar-invisible) and on macOS only shows it while it
+              // scrolls or is hovered (ag-apple-scrollbar). A bar drawn by ::-webkit-scrollbar is never an overlay bar (Chromium, Safari),
+              // as high as --aggrid-scrollbar-size; Chromium draws it only while scrollbar-color and scrollbar-width are auto. Firefox
+              // takes scrollbar-color.
+              &.aggrid-visible-hscroll ::ng-deep {
+              	.ag-body-horizontal-scroll.ag-scrollbar-invisible {
+              		position: relative;
+              		bottom: auto;
+              	}
+              	.ag-body-horizontal-scroll.ag-scrollbar-invisible.ag-apple-scrollbar {
+              		opacity: 1;
+              		visibility: visible;
+              		transition: none;
+              	}
+              	.ag-body-horizontal-scroll-viewport,
+              	.ag-horizontal-left-spacer,
+              	.ag-horizontal-right-spacer {
+              		scrollbar-width: auto;
+              		scrollbar-color: var(--aggrid-scrollbar-thumb-color, rgba(100, 116, 139, 0.6)) var(--aggrid-scrollbar-track-color, rgba(148, 163, 184, 0.18));
+              	}
+              	@supports selector(::-webkit-scrollbar) {
+              		.ag-body-horizontal-scroll,
+              		.ag-body-horizontal-scroll-viewport,
+              		.ag-body-horizontal-scroll-container {
+              			height: var(--aggrid-scrollbar-size, 12px) !important;
+              			min-height: var(--aggrid-scrollbar-size, 12px) !important;
+              			max-height: var(--aggrid-scrollbar-size, 12px) !important;
+              		}
+              		.ag-body-horizontal-scroll-viewport,
+              		.ag-horizontal-left-spacer,
+              		.ag-horizontal-right-spacer {
+              			scrollbar-color: auto;
+              			&::-webkit-scrollbar {
+              				height: var(--aggrid-scrollbar-size, 12px);
+              				background-color: transparent;
+              			}
+              			&::-webkit-scrollbar-track {
+              				background-color: var(--aggrid-scrollbar-track-color, rgba(148, 163, 184, 0.18));
+              			}
+              		}
+              		.ag-body-horizontal-scroll-viewport::-webkit-scrollbar-thumb {
+              			background-color: var(--aggrid-scrollbar-thumb-color, rgba(100, 116, 139, 0.6));
+              			border: 2px solid transparent;
+              			background-clip: padding-box;
+              			border-radius: 6px;
+              		}
+              		.ag-body-horizontal-scroll-viewport::-webkit-scrollbar-thumb:hover,
+              		.ag-body-horizontal-scroll-viewport::-webkit-scrollbar-thumb:active {
+              			background-color: var(--aggrid-scrollbar-thumb-hover-color, rgba(71, 85, 105, 0.85));
+              		}
+              	}
               }
               '
     ↓RowCreationStyle [ngx.components.UIStyle-1808000000016]: 
@@ -5021,6 +5142,12 @@ scriptContent:
 ↓valuesFilterTexts [ngx.components.UICompVariable-1853100000003]: 
   comment: '<p>object: null (default) or texts of the filter by values, by key: condition, valuesError, valuesTruncated ({{count}} is the number of values listed), and the texts of AG Grid selectAll, selectAllSearchResults, blanks, searchOoo, noMatches, loadingOoo, clearFilter, applyFilter, resetFilter, cancelFilter, true, false. A text not given is the one of the locale of the grid, else English.</p><p><b>Example:</b> <code>{condition: "Filtrer par condition", selectAll: "(Tout sélectionner)"}</code></p>'
   value: null
+↓visibleHorizontalScrollbar [ngx.components.UICompVariable-1854100000002]: 
+  comment: '<p>boolean: false (default) or true. When true, the horizontal scrollbar of the grid is a classic bar under the rows, drawn as long as columns overflow on the right, instead of a bar that only shows on hover or while scrolling: the overlay scrollbars of macOS, Windows 11 or mobiles, or a style of the page that hides the scrollbars until hover. Its size and colors: the CSS variables --aggrid-scrollbar-size (12px), --aggrid-scrollbar-thumb-color, --aggrid-scrollbar-thumb-hover-color and --aggrid-scrollbar-track-color. Firefox draws its own bar in these colors.</p><p><b>Example:</b> <code>true</code></p>'
+  value: false
+↓headerTooltips [ngx.components.UICompVariable-1854100000003]: 
+  comment: '<p>boolean: false (default) or true. When true, a header whose label is cut at the width of its column (an ellipsis) shows the whole label in a tooltip when the mouse rests on it (300 ms) or when the keyboard gives it the focus, the tooltip of the cut cells of truncateText. A header that shows its whole label, or whose column (or group) has a headerTooltip of its own, shows none. A header component marks the element of its label with the class aggrid-header-line.</p><p><b>Example:</b> <code>true</code></p>'
+  value: false
 ↓PageRequest [ngx.components.UICompEvent-1810000000019]: 
   attrName: PageRequest
   comment: 'Fired by a button of the pager of externalPagination. Data: {page: the page asked, from 1, previousPage, pageSize, rowCount, button: first, previous, next or last}. Give the grid the rows of that page, then set externalPaginationPage (and externalPaginationRowCount).'

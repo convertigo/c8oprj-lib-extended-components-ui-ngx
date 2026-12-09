@@ -456,7 +456,7 @@ n/a
 
 This Shared component wraps the ag-grid component. Most of the properties and events are supported. Please see https://www.ag-grid.com/ for more details.
 
-Display options (off by default): truncateText shows each cell on one line, cut with an ellipsis at the width of its column, the whole content in a tooltip on hover or keyboard focus; maxColumnCharacters keeps the columns no wider than a number of characters after each sizing pass, a column resized by the user keeps its width; stickyHeader keeps the header row on screen while the page scrolls the rows of the grid, at stickyHeaderTop. Fonts (off by default, the font of the theme): headerFontFamily and headerFontSize set the font of the header row, cellFontFamily and cellFontSize the font of the rows; a value that is not a font family list or a size is ignored.
+Display options (off by default): truncateText shows each cell on one line, cut with an ellipsis at the width of its column, the whole content in a tooltip on hover or keyboard focus; maxColumnCharacters keeps the columns no wider than a number of characters after each sizing pass, a column resized by the user keeps its width; stickyHeader keeps the header row on screen while the page scrolls the rows of the grid, at stickyHeaderTop; visibleHorizontalScrollbar keeps a classic horizontal scrollbar under the rows as long as columns overflow on the right, also where the scrollbars are overlay bars that only show on hover or while scrolling; headerTooltips shows the whole label of a header cut at the width of its column in a tooltip on hover or keyboard focus. Fonts (off by default, the font of the theme): headerFontFamily and headerFontSize set the font of the header row, cellFontFamily and cellFontSize the font of the rows; a value that is not a font family list or a size is ignored.
 
 Rows and columns (off by default): rowId gives the identity of a row (read when the grid is created), so that a new list of rows updates the rows of the same identity instead of drawing every row again (each row keeps its place, its height and its selection); columnStyles sets the alignment and the padding of the cells of some columns (align left, center or right, paddingLeft and paddingRight in pixels), their header aligned the same way.
 
@@ -702,6 +702,24 @@ true
 
 ```
 {condition: "Filtrer par condition", selectAll: "(Tout sélectionner)"}
+```
+
+</p></td>
+</tr>
+<tr>
+<td>visibleHorizontalScrollbar</td><td><p>boolean: false (default) or true. When true, the horizontal scrollbar of the grid is a classic bar under the rows, drawn as long as columns overflow on the right, instead of a bar that only shows on hover or while scrolling: the overlay scrollbars of macOS, Windows 11 or mobiles, or a style of the page that hides the scrollbars until hover. Its size and colors: the CSS variables --aggrid-scrollbar-size (12px), --aggrid-scrollbar-thumb-color, --aggrid-scrollbar-thumb-hover-color and --aggrid-scrollbar-track-color. Firefox draws its own bar in these colors.</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p></td>
+</tr>
+<tr>
+<td>headerTooltips</td><td><p>boolean: false (default) or true. When true, a header whose label is cut at the width of its column (an ellipsis) shows the whole label in a tooltip when the mouse rests on it (300 ms) or when the keyboard gives it the focus, the tooltip of the cut cells of truncateText. A header that shows its whole label, or whose column (or group) has a headerTooltip of its own, shows none. A header component marks the element of its label with the class aggrid-header-line.</p><p><b>Example:</b> 
+
+```
+true
 ```
 
 </p></td>
