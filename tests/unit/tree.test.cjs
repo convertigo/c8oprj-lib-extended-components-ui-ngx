@@ -504,6 +504,69 @@ test("the list columns: a header, the cells aligned under it, pill, dot, prefix 
 	assert.equal(host(tree({ nodes: ORG })).querySelector(".c8o-tree__head"), null, "no header without columns");
 });
 
+test("icon: a medal or a status beside the dot of a node and before the text of a cell, an image as a mask or a short text, its label said after the title", () => {
+	const medal = { src: "assets/images/svg/lucide/medal.svg", color: "#c99a06", label: "Médaille" };
+	const nodes = [
+		{ id: 1, title: "Objectif", color: "#2d9d4f", icon: medal, cells: [{ text: "Vert", icon: [{ text: "★", color: "#15803d", label: "Étoile" }, { src: "https://cdn.example.com/icons/flag.svg" }] }] },
+		{ id: 2, parentId: 1, title: "Risque", icon: [{ text: "🥇🥈🥉🏅🎖️" }, "!", { src: "javascript:alert(1)" }, { src: "data:image/svg+xml,<svg/>" }, { src: "a b.svg" }, { src: "x\").svg" }, { text: "" }, null] }
+	];
+	const t = tree({ openLevels: 0, columns: [{ label: "Statut" }], nodes: nodes });
+	const icons = (id, selector) => Array.from(node(t, id).querySelectorAll(selector));
+	const [nodeIcon] = icons("1", ".c8o-tree__main > .c8o-tree__icon");
+	assert.ok(nodeIcon.classList.contains("is-image") && nodeIcon.getAttribute("aria-hidden") == "true");
+	assert.equal(nodeIcon.style.getPropertyValue("--c8o-tree-icon-src"), "url(\"assets/images/svg/lucide/medal.svg\")");
+	assert.equal(nodeIcon.style.getPropertyValue("--c8o-tree-icon-color"), "#c99a06");
+	assert.equal(nodeIcon.title, "Médaille");
+	assert.equal(nodeIcon.previousElementSibling.className, "c8o-tree__dot", "beside the dot, before the title");
+	assert.equal(node(t, "1").querySelector(".c8o-tree__title").textContent, "Objectif", "the title alone (the search marks it)");
+	assert.equal(node(t, "1").querySelector(".c8o-tree__label .c8o-tree__sr").textContent, ", Médaille", "said after the title");
+	const cellIcons = icons("1", ".c8o-tree__cell .c8o-tree__cell-icon");
+	assert.deepEqual(cellIcons.map((icon) => [icon.className, icon.textContent, icon.style.getPropertyValue("--c8o-tree-icon-color")]),
+		[["c8o-tree__cell-icon is-text", "★", "#15803d"], ["c8o-tree__cell-icon is-image", "", ""]]);
+	assert.equal(node(t, "1").querySelector(".c8o-tree__cell").textContent, "Statut: ★Étoile Vert", "the icons hidden from screen readers, their labels said");
+	// a long text cut to 4 characters, a text alone; the images that could leave url() or run something left out; 4 icons at most
+	assert.deepEqual(icons("2", ".c8o-tree__icon").map((icon) => icon.textContent), ["🥇🥈🥉🏅", "!"]);
+	assert.equal(node(t, "2").querySelector(".c8o-tree__label .c8o-tree__sr"), null, "no label, nothing more said");
+	assert.deepEqual(["assets/a.svg", "/icons/a.svg", "../a.svg", "http://x.org/a.svg", "HTTPS://x.org/a.svg", "mailto:a", "javascript:x", "data:x", "a\"b", "a'b", "a(b)", "a b", " ", 12].map((src) => t.treeIconSource(src)),
+		["assets/a.svg", "/icons/a.svg", "../a.svg", "http://x.org/a.svg", "HTTPS://x.org/a.svg", "", "", "", "", "", "", "", "", ""]);
+	assert.equal(t.treeIconList([1, 2, 3, 4, 5, 6]).length, 4);
+	// a diagram: the icon in the head of the card, after the dot
+	const d = tree({ openLevels: 0, orientation: "horizontal", nodes: nodes });
+	const head = d.treeHost.nativeElement.querySelector("[data-tree-id=\"1\"] .c8o-tree__node-head");
+	assert.deepEqual(Array.from(head.children).map((child) => child.className), ["c8o-tree__dot", "c8o-tree__icon is-image", "c8o-tree__title", "c8o-tree__sr"]);
+	assert.match(YAML, /\.c8o-tree__icon\.is-image,\n\s+:host ::ng-deep \.c8o-tree__cell-icon\.is-image \{\n\s+background-color: var\(--c8o-tree-icon-color, currentColor\);\n\s+-webkit-mask: var\(--c8o-tree-icon-src\) center \/ contain no-repeat;/);
+});
+
+test("loading and no node yet: a loading indicator, not « No items »; the nodes once given, dimmed while read again", () => {
+	const t = tree({ nodes: [], loading: true });
+	const loading = host(t).querySelector(".c8o-tree__loading");
+	assert.ok(loading != null, "the indicator");
+	assert.equal(loading.getAttribute("role"), "status");
+	assert.equal(loading.textContent, "Chargement…");
+	assert.ok(loading.querySelector(".c8o-tree__spinner[aria-hidden=\"true\"]") != null);
+	assert.equal(host(t).querySelector(".c8o-tree__empty"), null);
+	assert.ok(host(t).querySelector(".c8o-tree").classList.contains("is-waiting"));
+	assert.equal(host(t).querySelector(".c8o-tree").getAttribute("aria-busy"), "true");
+	// the nodes arrive
+	t.nodes = ORG;
+	t.loading = false;
+	t.ngOnChanges({ nodes: {}, loading: {} });
+	t.treeRender();
+	assert.equal(host(t).querySelector(".c8o-tree__loading"), null);
+	assert.ok(!host(t).querySelector(".c8o-tree").classList.contains("is-waiting"));
+	assert.ok(shown(t).length > 0);
+	// read again: the nodes stay, dimmed
+	t.loading = true;
+	t.treeRender();
+	assert.ok(shown(t).length > 0 && host(t).querySelector(".c8o-tree").classList.contains("is-loading") && !host(t).querySelector(".c8o-tree").classList.contains("is-waiting"));
+	// read, and no node: « No items »; the label of each language and labels.loading
+	const empty = tree({ nodes: [], loading: false });
+	assert.equal(host(empty).querySelector(".c8o-tree__empty").textContent, "Aucun élément");
+	assert.deepEqual(["en", "es", "it", "zh"].map((locale) => host(tree({ nodes: [], loading: true, locale: locale })).querySelector(".c8o-tree__loading-text").textContent),
+		["Loading…", "Cargando…", "Caricamento…", "加载中…"]);
+	assert.equal(host(tree({ nodes: [], loading: "true", labels: { loading: "Lecture des indicateurs…" } })).querySelector(".c8o-tree__loading-text").textContent, "Lecture des indicateurs…");
+});
+
 /** The box of a card of a diagram: { x, y, w, h } read in its style. */
 const box = (t, id) => {
 	const style = node(t, id).style;

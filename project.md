@@ -6018,11 +6018,12 @@ Fired when the editor loses focus.
 
 Shared component showing nodes as a tree, with no third-party library: an indented list (columns of cells after the titles),
 or a diagram from left to right (a strategy map) or from top to bottom (an org chart), its connectors drawn as elbows.
-Nodes (array or JSON string) { id, parentId, title, meta, color, cells, style, badge, data }: a node without a known parent
-is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
+Nodes (array or JSON string) { id, parentId, title, meta, color, icon, cells, style, badge, data }: a node without a known
+parent is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
 Its bar: a search field (filter or highlight, accents and case ignored, the matches marked and counted), Expand all and
 Collapse all. Under compactWidth (a phone) a diagram is drawn as the list. Texts drawn as text (never HTML), in en, fr, es,
-it and zh, labels over them. NodeClicked gives the node clicked, OpenChange the open ids, QueryChange the search text.
+it and zh, labels over them; while loading and without nodes yet, a loading indicator. NodeClicked gives the node clicked,
+OpenChange the open ids, QueryChange the search text.
 Its look follows CSS variables: --c8o-tree-accent, --c8o-tree-line, --c8o-tree-node-background, --c8o-tree-node-border,
 --c8o-tree-node-color, --c8o-tree-radius, --c8o-tree-mark, --c8o-tree-background, --c8o-tree-text, --c8o-tree-border.
 
@@ -6106,7 +6107,7 @@ true
 <img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;labels
 </td>
 <td>
-<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p><p><b>Example:</b> 
+<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;loading&quot;:&quot;Loading…&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p><p><b>Example:</b> 
 
 ```
 {}
@@ -6120,7 +6121,7 @@ true
 <img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;loading
 </td>
 <td>
-<p>True while the nodes are read: the tree is dimmed and aria-busy.</p><p><b>Example:</b> 
+<p>True while the nodes are read: the tree is dimmed and aria-busy; while it has no node yet, it shows a loading indicator (a spinner and « Loading… », labels.loading) instead of « No items ».</p><p><b>Example:</b> 
 
 ```
 false
@@ -6156,7 +6157,7 @@ false
 <img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;nodes
 </td>
 <td>
-<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p><p><b>Example:</b> 
+<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;icon&quot;:{&quot;text&quot;:&quot;★&quot;,&quot;color&quot;:&quot;#c99a06&quot;,&quot;label&quot;:&quot;Top&quot;},&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). icon: an icon beside the dot (a medal, a status), or a list of them (4 at most): { src (the address of an SVG drawn as a mask in color: a relative path or an http(s) address, without quote, space nor parenthesis), text (a short text instead, an emoji), color, label (said by screen readers after the title, its tooltip) }. cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), icon (as the icon of a node, before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p><p><b>Example:</b> 
 
 ```
 [{"id":1,"title":"Company"},{"id":2,"parentId":1,"title":"Sales"},{"id":3,"parentId":1,"title":"Support"}]

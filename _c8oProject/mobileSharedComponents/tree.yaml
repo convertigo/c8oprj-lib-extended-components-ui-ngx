@@ -1,11 +1,12 @@
 comment: |
   Shared component showing nodes as a tree, with no third-party library: an indented list (columns of cells after the titles),
   or a diagram from left to right (a strategy map) or from top to bottom (an org chart), its connectors drawn as elbows.
-  Nodes (array or JSON string) { id, parentId, title, meta, color, cells, style, badge, data }: a node without a known parent
-  is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
+  Nodes (array or JSON string) { id, parentId, title, meta, color, icon, cells, style, badge, data }: a node without a known
+  parent is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
   Its bar: a search field (filter or highlight, accents and case ignored, the matches marked and counted), Expand all and
   Collapse all. Under compactWidth (a phone) a diagram is drawn as the list. Texts drawn as text (never HTML), in en, fr, es,
-  it and zh, labels over them. NodeClicked gives the node clicked, OpenChange the open ids, QueryChange the search text.
+  it and zh, labels over them; while loading and without nodes yet, a loading indicator. NodeClicked gives the node clicked,
+  OpenChange the open ids, QueryChange the search text.
   Its look follows CSS variables: --c8o-tree-accent, --c8o-tree-line, --c8o-tree-node-background, --c8o-tree-node-border,
   --c8o-tree-node-color, --c8o-tree-radius, --c8o-tree-mark, --c8o-tree-background, --c8o-tree-text, --c8o-tree-border.
 scriptContent: 
@@ -82,11 +83,11 @@ scriptContent:
         	/** The texts of the tree in a language (en, fr, es, it, zh), its labels input over them. */
         	public treeTexts(): any {
         		var table: any = {
-        			en: { search: "Search", expandAll: "Expand all", collapseAll: "Collapse all", results: "{n} results", result: "1 result", noMatch: "No match", expand: "Expand", collapse: "Collapse", more: "{n} more", empty: "No items", tree: "Tree" },
-        			fr: { search: "Rechercher", expandAll: "Tout déplier", collapseAll: "Tout replier", results: "{n} résultats", result: "1 résultat", noMatch: "Aucun résultat", expand: "Déplier", collapse: "Replier", more: "{n} de plus", empty: "Aucun élément", tree: "Arborescence" },
-        			es: { search: "Buscar", expandAll: "Expandir todo", collapseAll: "Contraer todo", results: "{n} resultados", result: "1 resultado", noMatch: "Sin resultados", expand: "Expandir", collapse: "Contraer", more: "{n} más", empty: "Sin elementos", tree: "Árbol" },
-        			it: { search: "Cerca", expandAll: "Espandi tutto", collapseAll: "Comprimi tutto", results: "{n} risultati", result: "1 risultato", noMatch: "Nessun risultato", expand: "Espandi", collapse: "Comprimi", more: "altri {n}", empty: "Nessun elemento", tree: "Albero" },
-        			zh: { search: "搜索", expandAll: "全部展开", collapseAll: "全部折叠", results: "{n} 个结果", result: "1 个结果", noMatch: "无匹配项", expand: "展开", collapse: "折叠", more: "还有 {n} 项", empty: "没有项目", tree: "树" }
+        			en: { search: "Search", expandAll: "Expand all", collapseAll: "Collapse all", results: "{n} results", result: "1 result", noMatch: "No match", expand: "Expand", collapse: "Collapse", more: "{n} more", empty: "No items", loading: "Loading…", tree: "Tree" },
+        			fr: { search: "Rechercher", expandAll: "Tout déplier", collapseAll: "Tout replier", results: "{n} résultats", result: "1 résultat", noMatch: "Aucun résultat", expand: "Déplier", collapse: "Replier", more: "{n} de plus", empty: "Aucun élément", loading: "Chargement…", tree: "Arborescence" },
+        			es: { search: "Buscar", expandAll: "Expandir todo", collapseAll: "Contraer todo", results: "{n} resultados", result: "1 resultado", noMatch: "Sin resultados", expand: "Expandir", collapse: "Contraer", more: "{n} más", empty: "Sin elementos", loading: "Cargando…", tree: "Árbol" },
+        			it: { search: "Cerca", expandAll: "Espandi tutto", collapseAll: "Comprimi tutto", results: "{n} risultati", result: "1 risultato", noMatch: "Nessun risultato", expand: "Espandi", collapse: "Comprimi", more: "altri {n}", empty: "Nessun elemento", loading: "Caricamento…", tree: "Albero" },
+        			zh: { search: "搜索", expandAll: "全部展开", collapseAll: "全部折叠", results: "{n} 个结果", result: "1 个结果", noMatch: "无匹配项", expand: "展开", collapse: "折叠", more: "还有 {n} 项", empty: "没有项目", loading: "加载中…", tree: "树" }
         		};
         		var language = this.treeLocale().toLowerCase().split("-")[0];
         		var texts = Object.assign({}, table.en, table[language] || {});
@@ -246,7 +247,7 @@ scriptContent:
         
         	/**
         	 * The nodes as the tree draws them, read once per nodes given: { list (in the order given), byKey, roots, order (depth first) },
-        	 * each node { key, title, meta, color, badge, cells, style, data, parent, children, level }. A node whose parent is absent,
+        	 * each node { key, title, meta, color, icon, badge, cells, style, data, parent, children, level }. A node whose parent is absent,
         	 * unknown or itself is a root, as each node of a loop of parents (a → b → a); the first node of an id wins over the next ones.
         	 */
         	public treeGetModel(): any {
@@ -269,7 +270,7 @@ scriptContent:
         				continue;
         			}
         			var node: any = {
-        				key: key, title: this.treeText(raw.title), meta: this.treeText(raw.meta), color: this.treeColor(raw.color), badge: raw.badge,
+        				key: key, title: this.treeText(raw.title), meta: this.treeText(raw.meta), color: this.treeColor(raw.color), icon: raw.icon, badge: raw.badge,
         				cells: this.treeParseArray(raw.cells), style: raw.style, data: raw.data !== undefined ? raw.data : raw,
         				parentKey: this.treeKey(raw.parentId), parent: null, children: [], level: 1, mark: 0, fold: null
         			};
@@ -631,7 +632,9 @@ scriptContent:
         		var elements = new Map<string, any>();
         		this.treeState = { model: model, view: view, drawn: drawn, texts: texts, elements: elements };
         		this.treeUpdateShell(shell, view, texts);
-        		var content = view.visible.length == 0 ? this.treeEl("div", "c8o-tree__empty", model.list.length > 0 && view.searching ? texts.noMatch : texts.empty) :
+        		// no node yet while they are read: a loading indicator, not « No items »
+        		var content = view.visible.length == 0 ? (this.treeWaiting(model) ? this.treeLoadingElement(texts) :
+        			this.treeEl("div", "c8o-tree__empty", model.list.length > 0 && view.searching ? texts.noMatch : texts.empty)) :
         			(drawn == "list" ? this.treeList(view, texts, elements) : this.treeDiagram(view, texts, drawn, elements));
         		shell.body.textContent = "";
         		shell.body.appendChild(content);
@@ -732,11 +735,28 @@ scriptContent:
         		return this.treeShell;
         	}
         
+        	/** Loading and no node given yet: the nodes are being read for the first time. */
+        	public treeWaiting(model: any): boolean {
+        		return this.treeBoolean(this.loading, false) && model != null && model.list.length == 0;
+        	}
+        
+        	/** What the body shows while the first nodes are read: a spinner and « Loading… », announced (role status). */
+        	public treeLoadingElement(texts: any): any {
+        		var element = this.treeEl("div", "c8o-tree__loading");
+        		element.setAttribute("role", "status");
+        		var spinner = this.treeEl("span", "c8o-tree__spinner");
+        		spinner.setAttribute("aria-hidden", "true");
+        		element.appendChild(spinner);
+        		element.appendChild(this.treeEl("span", "c8o-tree__loading-text", texts.loading));
+        		return element;
+        	}
+        
         	/** The bar and the frame as the inputs say: texts, the field following the query, the count of matches, loading, maxHeight. */
         	public treeUpdateShell(shell: any, view: any, texts: any): void {
         		var loading = this.treeBoolean(this.loading, false);
         		var expandButtons = this.treeBoolean(this.expandButtons, true);
-        		shell.root.className = "c8o-tree c8o-tree--" + this.treeState.drawn + (this.treeCompact ? " is-compact" : "") + (loading ? " is-loading" : "");
+        		shell.root.className = "c8o-tree c8o-tree--" + this.treeState.drawn + (this.treeCompact ? " is-compact" : "") + (loading ? " is-loading" : "") +
+        			(this.treeWaiting(this.treeState.model) ? " is-waiting" : "");
         		shell.root.setAttribute("aria-busy", loading ? "true" : "false");
         		shell.bar.hidden = view.mode == "off" && !expandButtons;
         		shell.search.hidden = view.mode == "off";
@@ -867,6 +887,65 @@ scriptContent:
         		return badge;
         	}
         
+        	/** The icons given to a node or a cell (icon: one { src, text, color, label }, a text, or a list of them, 4 at most), those that draw. */
+        	public treeIconList(value: any): any[] {
+        		var list = Array.isArray(value) ? value : (value == null || value === "" ? [] : [value]);
+        		var icons: any[] = [];
+        		for (var given of list) {
+        			var icon = given != null && typeof given == "object" && !Array.isArray(given) ? given : { text: given };
+        			var src = this.treeIconSource(icon.src);
+        			// a short text (an emoji, a sign) when there is no image
+        			var text = src != "" ? "" : Array.from(this.treeText(icon.text).trim()).slice(0, 4).join("");
+        			if (src != "" || text != "") {
+        				icons.push({ src: src, text: text, color: this.treeColor(icon.color), label: this.treeText(icon.label).trim() });
+        			}
+        			if (icons.length == 4) {
+        				break;
+        			}
+        		}
+        		return icons;
+        	}
+        
+        	/**
+        	 * The address of the image of an icon (an SVG of an icon set), or "": a relative path or an http(s) address, its characters only
+        	 * letters, digits and - _ . / % ~ : (no quote, space nor parenthesis: it stays inside url()), no other scheme (data:, javascript:).
+        	 */
+        	public treeIconSource(value: any): string {
+        		var text = typeof value == "string" ? value.trim() : "";
+        		if (text == "" || text.length > 500 || !/^[A-Za-z0-9_\-./%~:]+$/.test(text)) {
+        			return "";
+        		}
+        		var scheme = /^([A-Za-z][A-Za-z0-9+.\-]*):/.exec(text);
+        		return scheme == null || /^https?$/i.test(scheme[1]) ? text : "";
+        	}
+        
+        	/**
+        	 * The icons of a node (beside its dot) or of a cell (before its text): an image drawn as a mask in its color (the color of the
+        	 * text by default), or a short text; hidden from screen readers (their labels are said after the title, treeIconLabels), the
+        	 * label as a tooltip.
+        	 */
+        	public treeIcons(value: any, className: string): any[] {
+        		return this.treeIconList(value).map((icon: any) => {
+        			var element = this.treeEl("span", className + (icon.src != "" ? " is-image" : " is-text"), icon.src != "" ? null : icon.text);
+        			element.setAttribute("aria-hidden", "true");
+        			if (icon.color != "") {
+        				element.style.setProperty("--c8o-tree-icon-color", icon.color);
+        			}
+        			if (icon.src != "") {
+        				element.style.setProperty("--c8o-tree-icon-src", "url(\"" + icon.src + "\")");
+        			}
+        			if (icon.label != "") {
+        				element.title = icon.label;
+        			}
+        			return element;
+        		});
+        	}
+        
+        	/** What a screen reader says of the icons of a node or a cell: their labels joined; "" without one. */
+        	public treeIconLabels(value: any): string {
+        		return this.treeIconList(value).map((icon: any) => icon.label).filter((label: string) => label != "").join(", ");
+        	}
+        
         	/** The button that opens or closes a node (a chevron; on a closed card of a diagram, +N its children); never NodeClicked. */
         	public treeToggleButton(entry: any, texts: any, diagram: boolean): any {
         		var button = this.treeEl("button", "c8o-tree__toggle" + (diagram ? " c8o-tree__toggle--node" : ""));
@@ -944,10 +1023,18 @@ scriptContent:
         		if (node.color != "") {
         			main.appendChild(this.treeDot(node.color, "c8o-tree__dot"));
         		}
+        		for (var icon of this.treeIcons(node.icon, "c8o-tree__icon")) {
+        			main.appendChild(icon);
+        		}
         		var label = this.treeEl("span", "c8o-tree__label");
         		var title = this.treeTitle(node, view);
         		title.title = node.title;
         		label.appendChild(title);
+        		// the labels of its icons said after its title (its title alone in .c8o-tree__title, as the search marks it)
+        		var spoken = this.treeIconLabels(node.icon);
+        		if (spoken != "") {
+        			label.appendChild(this.treeEl("span", "c8o-tree__sr", ", " + spoken));
+        		}
         		if (this.treeCompact && node.meta != "") {
         			label.appendChild(this.treeEl("span", "c8o-tree__meta", node.meta));
         		}
@@ -964,8 +1051,9 @@ scriptContent:
         	}
         
         	/**
-        	 * A cell of a row { text, color, background, bold, italic, pill, dot, prefix, suffix } (or a text, a number): pill (a color, or
-        	 * true) draws the text as a pill, dot (true or a color) a small dot before it, prefix and suffix short texts in its color.
+        	 * A cell of a row { text, color, background, bold, italic, pill, dot, icon, prefix, suffix } (or a text, a number): pill (a color,
+        	 * or true) draws the text as a pill, dot (true or a color) a small dot before it, icon its icons before it (as the icon of a node,
+        	 * their labels said by screen readers), prefix and suffix short texts in its color.
         	 */
         	public treeCell(value: any, column: any): any {
         		var cell = this.treeEl("div", "c8o-tree__cell is-" + column.align);
@@ -994,6 +1082,13 @@ scriptContent:
         		}
         		if (given.italic === true) {
         			cell.classList.add("is-italic");
+        		}
+        		for (var icon of this.treeIcons(given.icon, "c8o-tree__cell-icon")) {
+        			cell.appendChild(icon);
+        		}
+        		var spoken = this.treeIconLabels(given.icon);
+        		if (spoken != "") {
+        			cell.appendChild(this.treeEl("span", "c8o-tree__sr", spoken + " "));
         		}
         		if (given.dot != null && given.dot !== false && given.dot !== "") {
         			cell.appendChild(this.treeDot(typeof given.dot == "string" ? this.treeColor(given.dot) : "", "c8o-tree__cell-dot"));
@@ -1127,7 +1222,14 @@ scriptContent:
         			if (node.color != "") {
         				head.appendChild(this.treeDot(node.color, "c8o-tree__dot"));
         			}
+        			for (var icon of this.treeIcons(node.icon, "c8o-tree__icon")) {
+        				head.appendChild(icon);
+        			}
         			head.appendChild(this.treeTitle(node, view));
+        			var spoken = this.treeIconLabels(node.icon);
+        			if (spoken != "") {
+        				head.appendChild(this.treeEl("span", "c8o-tree__sr", ", " + spoken));
+        			}
         			var badge = this.treeBadge(node.badge);
         			if (badge != null) {
         				head.appendChild(badge);
@@ -1390,7 +1492,7 @@ scriptContent:
         	/*End_c8o_CompFunction*/
         '
 ↓nodes [ngx.components.UICompVariable-1820090000001]: 
-  comment: '<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p>'
+  comment: '<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;icon&quot;:{&quot;text&quot;:&quot;★&quot;,&quot;color&quot;:&quot;#c99a06&quot;,&quot;label&quot;:&quot;Top&quot;},&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). icon: an icon beside the dot (a medal, a status), or a list of them (4 at most): { src (the address of an SVG drawn as a mask in color: a relative path or an http(s) address, without quote, space nor parenthesis), text (a short text instead, an emoji), color, label (said by screen readers after the title, its tooltip) }. cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), icon (as the icon of a node, before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p>'
   value: '[{"id":1,"title":"Company"},{"id":2,"parentId":1,"title":"Sales"},{"id":3,"parentId":1,"title":"Support"}]'
 ↓columns [ngx.components.UICompVariable-1820090000002]: 
   comment: '<p>The columns of the list after the title (array or JSON string): <code>[{&quot;label&quot;:&quot;Status&quot;,&quot;width&quot;:120,&quot;align&quot;:&quot;start&quot;},{&quot;label&quot;:&quot;Score&quot;,&quot;align&quot;:&quot;end&quot;}]</code>, the cells of each node aligned under them, a header above. width in pixels (optional), align start or end. Diagrams leave them out (they show meta).</p>'
@@ -1426,12 +1528,12 @@ scriptContent:
   comment: '<p>The height in pixels the nodes scroll in; 0: no limit.</p>'
   value: 0
 ↓loading [ngx.components.UICompVariable-1820090000014]: 
-  comment: '<p>True while the nodes are read: the tree is dimmed and aria-busy.</p>'
+  comment: '<p>True while the nodes are read: the tree is dimmed and aria-busy; while it has no node yet, it shows a loading indicator (a spinner and « Loading… », labels.loading) instead of « No items ».</p>'
   value: false
 ↓locale [ngx.components.UICompVariable-1820090000015]: 
   comment: '<p>The language of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>, <code>&#x27;zh-CN&#x27;</code>); the language of the page when empty.</p>'
 ↓labels [ngx.components.UICompVariable-1820090000016]: 
-  comment: '<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p>'
+  comment: '<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;loading&quot;:&quot;Loading…&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p>'
   value: '{}'
 ↓ariaLabel [ngx.components.UICompVariable-1820090000017]: 
   comment: '<p>The name of the tree for screen readers (default: Tree, in the language of the texts).</p>'
@@ -1621,6 +1723,35 @@ scriptContent:
             color: var(--c8o-tree-muted);
           }
           
+          :host ::ng-deep .c8o-tree.is-waiting .c8o-tree__body {
+            opacity: 1;
+          }
+          
+          :host ::ng-deep .c8o-tree__loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            padding: 1.5rem 0.75rem;
+            color: var(--c8o-tree-muted);
+          }
+          
+          :host ::ng-deep .c8o-tree__spinner {
+            flex: none;
+            width: 1.1rem;
+            height: 1.1rem;
+            border: 2px solid color-mix(in srgb, var(--c8o-tree-accent-color) 25%, transparent);
+            border-top-color: var(--c8o-tree-accent-color);
+            border-radius: 50%;
+            animation: c8o-tree-spin 0.8s linear infinite;
+          }
+          
+          @keyframes c8o-tree-spin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+          
           :host ::ng-deep .c8o-tree__head,
           :host ::ng-deep .c8o-tree__row {
             display: grid;
@@ -1737,6 +1868,34 @@ scriptContent:
             height: 0.625rem;
             border-radius: 50%;
             background: var(--c8o-tree-dot-color, currentColor);
+          }
+          
+          :host ::ng-deep .c8o-tree__icon,
+          :host ::ng-deep .c8o-tree__cell-icon {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.05rem;
+            height: 1.05rem;
+            color: var(--c8o-tree-icon-color, currentColor);
+            font-size: 0.95rem;
+            font-style: normal;
+            font-weight: normal;
+            line-height: 1;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell-icon {
+            width: 0.95rem;
+            height: 0.95rem;
+            font-size: 0.85rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__icon.is-image,
+          :host ::ng-deep .c8o-tree__cell-icon.is-image {
+            background-color: var(--c8o-tree-icon-color, currentColor);
+            -webkit-mask: var(--c8o-tree-icon-src) center / contain no-repeat;
+            mask: var(--c8o-tree-icon-src) center / contain no-repeat;
           }
           
           :host ::ng-deep .c8o-tree__cell-dot {
@@ -1933,6 +2092,10 @@ scriptContent:
             margin-top: 0.3rem;
           }
           
+          :host ::ng-deep .c8o-tree__node-head .c8o-tree__icon {
+            margin-top: 0.05rem;
+          }
+          
           :host ::ng-deep .c8o-tree__node .c8o-tree__title {
             flex: 1 1 auto;
             display: -webkit-box;
@@ -2009,6 +2172,10 @@ scriptContent:
             :host ::ng-deep .c8o-tree__toggle svg,
             :host ::ng-deep .c8o-tree.is-loading .c8o-tree__body {
               transition: none;
+            }
+            
+            :host ::ng-deep .c8o-tree__spinner {
+              animation-duration: 2.4s;
             }
           }
           '
