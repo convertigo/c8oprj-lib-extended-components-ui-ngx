@@ -8,7 +8,7 @@
     
     '
   corsOrigin: =Origin
-  version: 8.4.0.72
+  version: 8.4.0.73
   ↓sample [connectors.SqlConnector]: 🗏 connectors/sample.yaml
   ↓void [connectors.SqlConnector]: 🗏 connectors/void.yaml
   ↓AGGRIDCRUD_DELETE [sequences.GenericSequence]: 🗏 sequences/AGGRIDCRUD_DELETE.yaml
