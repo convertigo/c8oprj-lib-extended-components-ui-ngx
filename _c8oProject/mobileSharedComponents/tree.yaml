@@ -1,0 +1,2014 @@
+comment: |
+  Shared component showing nodes as a tree, with no third-party library: an indented list (columns of cells after the titles),
+  or a diagram from left to right (a strategy map) or from top to bottom (an org chart), its connectors drawn as elbows.
+  Nodes (array or JSON string) { id, parentId, title, meta, color, cells, style, badge, data }: a node without a known parent
+  is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
+  Its bar: a search field (filter or highlight, accents and case ignored, the matches marked and counted), Expand all and
+  Collapse all. Under compactWidth (a phone) a diagram is drawn as the list. Texts drawn as text (never HTML), in en, fr, es,
+  it and zh, labels over them. NodeClicked gives the node clicked, OpenChange the open ids, QueryChange the search text.
+  Its look follows CSS variables: --c8o-tree-accent, --c8o-tree-line, --c8o-tree-node-background, --c8o-tree-node-border,
+  --c8o-tree-node-color, --c8o-tree-radius, --c8o-tree-mark, --c8o-tree-background, --c8o-tree-text, --c8o-tree-border.
+scriptContent: 
+  - xmlizable: 
+    - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+    - com.twinsoft.convertigo.beans.common.FormatedContent: 
+      →: |
+        '/*Begin_c8o_CompImport*/
+        /*End_c8o_CompImport*/
+        /*Begin_c8o_CompDeclaration*/
+        	// the nodes as the tree reads them (once per nodes given), the open ids (null: openLevels decides), the search text, the
+        	// branches closed during a search, the node that keeps the keyboard, the chosen node to show once its nodes are given
+        	public treeModel: any = null;
+        	public treeModelSource: any = null;
+        	public treeOpen: any = null;
+        	public treeQuery: string = null;
+        	public treeQueryClosed: any = null;
+        	public treeFocusKey: string = null;
+        	public treeRevealKey: string = null;
+        	// what is drawn, the bar and the body kept from a drawing to the next (the search field keeps its focus and caret)
+        	public treeState: any = null;
+        	public treeShell: any = null;
+        	public treeCompact: boolean = false;
+        	public treeRenderTimer: any = null;
+        	public treeResizeObserver: any = null;
+        	public treeListeners: any = null;
+        	/*End_c8o_CompDeclaration*/
+        /*Begin_c8o_CompConstructor*/
+        		/*End_c8o_CompConstructor*/
+        /*Begin_c8o_CompInitialization*/
+        		/*End_c8o_CompInitialization*/
+        /*Begin_c8o_CompFinalization*/
+        		this.treeDestroy();
+        		/*End_c8o_CompFinalization*/
+        /*Begin_c8o_CompChanges*/
+        		// new nodes are read again; open ids, a query or a chosen node given by the page win over the ones of the tree
+        		if (changes["nodes"] != null) {
+        			this.treeModel = null;
+        		}
+        		if (changes["openIds"] != null) {
+        			this.treeOpen = this.treeGivenOpen();
+        		}
+        		else if (changes["openLevels"] != null && this.treeGivenOpen() == null) {
+        			this.treeOpen = null;
+        		}
+        		if (changes["selectedId"] != null) {
+        			this.treeRevealKey = this.treeKey(this.selectedId);
+        		}
+        		if (changes["query"] != null) {
+        			this.treeQuery = this.treeText(this.query);
+        			this.treeQueryClosed = null;
+        		}
+        		this.treeQueueRender();
+        		/*End_c8o_CompChanges*/
+        /*Begin_c8o_CompDoCheck*/
+        		/*End_c8o_CompDoCheck*/
+        /*Begin_c8o_CompAfterContentInit*/
+        		/*End_c8o_CompAfterContentInit*/
+        /*Begin_c8o_CompAfterContentChecked*/
+        		/*End_c8o_CompAfterContentChecked*/
+        /*Begin_c8o_CompAfterViewInit*/
+        		var host = this.treeHostElement();
+        		if (host != null && this.treeListeners == null) {
+        			this.treeListeners = { click: (event: any) => this.treeOnClick(event), keydown: (event: any) => this.treeOnKeyDown(event) };
+        			host.addEventListener("click", this.treeListeners.click);
+        			host.addEventListener("keydown", this.treeListeners.keydown);
+        		}
+        		this.treeObserveSize();
+        		this.treeQueueRender();
+        		/*End_c8o_CompAfterViewInit*/
+        /*Begin_c8o_CompAfterViewChecked*/
+        		/*End_c8o_CompAfterViewChecked*/
+        /*Begin_c8o_CompFunction*/
+        	/** The texts of the tree in a language (en, fr, es, it, zh), its labels input over them. */
+        	public treeTexts(): any {
+        		var table: any = {
+        			en: { search: "Search", expandAll: "Expand all", collapseAll: "Collapse all", results: "{n} results", result: "1 result", noMatch: "No match", expand: "Expand", collapse: "Collapse", more: "{n} more", empty: "No items", tree: "Tree" },
+        			fr: { search: "Rechercher", expandAll: "Tout déplier", collapseAll: "Tout replier", results: "{n} résultats", result: "1 résultat", noMatch: "Aucun résultat", expand: "Déplier", collapse: "Replier", more: "{n} de plus", empty: "Aucun élément", tree: "Arborescence" },
+        			es: { search: "Buscar", expandAll: "Expandir todo", collapseAll: "Contraer todo", results: "{n} resultados", result: "1 resultado", noMatch: "Sin resultados", expand: "Expandir", collapse: "Contraer", more: "{n} más", empty: "Sin elementos", tree: "Árbol" },
+        			it: { search: "Cerca", expandAll: "Espandi tutto", collapseAll: "Comprimi tutto", results: "{n} risultati", result: "1 risultato", noMatch: "Nessun risultato", expand: "Espandi", collapse: "Comprimi", more: "altri {n}", empty: "Nessun elemento", tree: "Albero" },
+        			zh: { search: "搜索", expandAll: "全部展开", collapseAll: "全部折叠", results: "{n} 个结果", result: "1 个结果", noMatch: "无匹配项", expand: "展开", collapse: "折叠", more: "还有 {n} 项", empty: "没有项目", tree: "树" }
+        		};
+        		var language = this.treeLocale().toLowerCase().split("-")[0];
+        		var texts = Object.assign({}, table.en, table[language] || {});
+        		var given = this.treeParseObject(this.labels);
+        		for (var key in given) {
+        			if (typeof given[key] == "string" && given[key] != "") {
+        				texts[key] = given[key];
+        			}
+        		}
+        		return texts;
+        	}
+        
+        	/** The language of the texts: the locale input, else the language of the page, else of the browser. */
+        	public treeLocale(): string {
+        		var locale = typeof this.locale == "string" ? this.locale.trim() : "";
+        		if (locale == "" && typeof document != "undefined" && document.documentElement != null) {
+        			locale = document.documentElement.lang || "";
+        		}
+        		if (locale == "" && typeof navigator != "undefined") {
+        			locale = navigator.language || "";
+        		}
+        		try {
+        			return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0 ? locale : "en";
+        		}
+        		catch (e) {
+        			return "en";
+        		}
+        	}
+        
+        	public treeParseObject(value: any): any {
+        		if (value != null && typeof value == "object" && !Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return parsed != null && typeof parsed == "object" && !Array.isArray(parsed) ? parsed : {};
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return {};
+        	}
+        
+        	public treeParseArray(value: any): any[] {
+        		if (Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return Array.isArray(parsed) ? parsed : [];
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return [];
+        	}
+        
+        	public treeNumber(value: any, fallback: number, min: number, max: number): number {
+        		var number = typeof value == "number" ? value : parseFloat("" + value);
+        		if (!isFinite(number)) {
+        			number = fallback;
+        		}
+        		return Math.max(min, Math.min(max, Math.floor(number)));
+        	}
+        
+        	public treeBoolean(value: any, fallback: boolean): boolean {
+        		if (typeof value == "boolean") {
+        			return value;
+        		}
+        		if (value === "true" || value === "false") {
+        			return value === "true";
+        		}
+        		return fallback;
+        	}
+        
+        	/** A text of a node: a string, a number, a cell { value } or { text }, the texts of a list; "" for none. */
+        	public treeText(value: any): string {
+        		if (value == null) {
+        			return "";
+        		}
+        		if (typeof value == "object") {
+        			if (Array.isArray(value)) {
+        				return value.map((item: any) => this.treeText(item)).filter((text: string) => text != "").join(", ");
+        			}
+        			return "value" in value ? this.treeText(value.value) : ("text" in value ? this.treeText(value.text) : "");
+        		}
+        		return "" + value;
+        	}
+        
+        	/** An id compared as a string: a string, a number, { id } or { value }, the first of a list; null for none. */
+        	public treeKey(value: any): string {
+        		if (value == null || value === "") {
+        			return null;
+        		}
+        		if (typeof value == "object") {
+        			if (Array.isArray(value)) {
+        				return value.length > 0 ? this.treeKey(value[0]) : null;
+        			}
+        			return this.treeKey(value.id != null ? value.id : value.value);
+        		}
+        		var key = "" + value;
+        		return key == "" ? null : key;
+        	}
+        
+        	/**
+        	 * A CSS color given by the page, or "": #hex, rgb(), rgba(), hsl(), hsla() (no ; { } ( ) quote nor backslash inside),
+        	 * var(--name) or a color name. Anything else is left out (no declaration nor url() slipped in).
+        	 */
+        	public treeColor(value: any): string {
+        		if (value != null && typeof value == "object" && !Array.isArray(value)) {
+        			return this.treeColor(value.color);
+        		}
+        		if (typeof value != "string") {
+        			return "";
+        		}
+        		var text = value.trim();
+        		if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text) || /^(?:rgb|rgba|hsl|hsla)\([^;{}()"''\\]*\)$/i.test(text) ||
+        			/^var\(--[a-z0-9_-]+\)$/i.test(text) || /^[a-z]{3,30}$/i.test(text)) {
+        			return text;
+        		}
+        		return "";
+        	}
+        
+        	/**
+        	 * A text color readable on a background given as #hex or rgb()/rgba() (dark on a light one, white on a dark one), for a node or
+        	 * a cell given a background without a color (light and dark themes); "" when the background is another color or transparent.
+        	 */
+        	public treeContrast(background: string): string {
+        		var channels: number[] = null;
+        		var alpha = 1;
+        		var hex = /^#([0-9a-f]{3,8})$/i.exec(background);
+        		if (hex != null) {
+        			var digits = hex[1].length <= 4 ? hex[1].split("").map((digit: string) => digit + digit).join("") : hex[1];
+        			channels = [0, 2, 4].map((at: number) => parseInt(digits.substring(at, at + 2), 16));
+        			alpha = digits.length == 8 ? parseInt(digits.substring(6, 8), 16) / 255 : 1;
+        		}
+        		else {
+        			var rgb = /^rgba?\(\s*([\d.]+)\s*[\s,]\s*([\d.]+)\s*[\s,]\s*([\d.]+)\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)$/i.exec(background);
+        			if (rgb != null) {
+        				channels = [+rgb[1], +rgb[2], +rgb[3]];
+        				alpha = rgb[4] == null ? 1 : +rgb[4] / (rgb[5] == "%" ? 100 : 1);
+        			}
+        		}
+        		if (channels == null || channels.some((channel: number) => !isFinite(channel)) || !(alpha >= 0.6)) {
+        			return "";
+        		}
+        		var linear = channels.map((channel: number) => {
+        			var value = Math.min(255, channel) / 255;
+        			return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        		});
+        		var luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        		// the contrast with white against the contrast with #1f2937 (its luminance 0.0185)
+        		return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0685 ? "#ffffff" : "#1f2937";
+        	}
+        
+        	/**
+        	 * The nodes as the tree draws them, read once per nodes given: { list (in the order given), byKey, roots, order (depth first) },
+        	 * each node { key, title, meta, color, badge, cells, style, data, parent, children, level }. A node whose parent is absent,
+        	 * unknown or itself is a root, as each node of a loop of parents (a → b → a); the first node of an id wins over the next ones.
+        	 */
+        	public treeGetModel(): any {
+        		if (this.treeModel != null && this.treeModelSource === this.nodes) {
+        			return this.treeModel;
+        		}
+        		var given = this.treeParseArray(this.nodes);
+        		var byKey = new Map<string, any>();
+        		var list: any[] = [];
+        		for (var index = 0; index < given.length; index++) {
+        			var raw = given[index];
+        			if (raw == null || typeof raw != "object" || Array.isArray(raw)) {
+        				continue;
+        			}
+        			var key = this.treeKey(raw.id);
+        			if (key == null) {
+        				key = "" + index;
+        			}
+        			if (byKey.has(key)) {
+        				continue;
+        			}
+        			var node: any = {
+        				key: key, title: this.treeText(raw.title), meta: this.treeText(raw.meta), color: this.treeColor(raw.color), badge: raw.badge,
+        				cells: this.treeParseArray(raw.cells), style: raw.style, data: raw.data !== undefined ? raw.data : raw,
+        				parentKey: this.treeKey(raw.parentId), parent: null, children: [], level: 1, mark: 0, fold: null
+        			};
+        			byKey.set(key, node);
+        			list.push(node);
+        		}
+        		for (var child of list) {
+        			var parent = child.parentKey != null && child.parentKey != child.key ? byKey.get(child.parentKey) : null;
+        			child.parent = parent != null ? parent : null;
+        		}
+        		// each chain of parents is walked once: a chain that comes back to a node of its own walk is a loop, its nodes become roots
+        		for (var start of list) {
+        			var path: any[] = [];
+        			var current = start;
+        			while (current != null && current.mark == 0) {
+        				current.mark = 1;
+        				path.push(current);
+        				current = current.parent;
+        			}
+        			if (current != null && current.mark == 1) {
+        				for (var i = path.indexOf(current); i < path.length; i++) {
+        					path[i].parent = null;
+        				}
+        			}
+        			for (var walked of path) {
+        				walked.mark = 2;
+        			}
+        		}
+        		var roots: any[] = [];
+        		for (var item of list) {
+        			if (item.parent != null) {
+        				item.parent.children.push(item);
+        			}
+        			else {
+        				roots.push(item);
+        			}
+        		}
+        		// depth first, without recursion (a deep tree)
+        		var order: any[] = [];
+        		var stack = roots.slice().reverse();
+        		while (stack.length > 0) {
+        			var next = stack.pop();
+        			next.level = next.parent != null ? next.parent.level + 1 : 1;
+        			order.push(next);
+        			for (var c = next.children.length - 1; c >= 0; c--) {
+        				stack.push(next.children[c]);
+        			}
+        		}
+        		this.treeModel = { list: list, byKey: byKey, roots: roots, order: order };
+        		this.treeModelSource = this.nodes;
+        		return this.treeModel;
+        	}
+        
+        	/** The open ids given (openIds: an array, a JSON array or ids separated by commas) as a set; null when none is given. */
+        	public treeGivenOpen(): any {
+        		var value = this.openIds;
+        		if (value == null || (typeof value == "string" && value.trim() == "")) {
+        			return null;
+        		}
+        		var ids = Array.isArray(value) ? value : (typeof value != "string" ? [value] :
+        			(value.trim().charAt(0) == "[" ? this.treeParseArray(value) : value.split(",").map((id: string) => id.trim())));
+        		var set = new Set<string>();
+        		for (var id of ids) {
+        			var key = this.treeKey(id);
+        			if (key != null) {
+        				set.add(key);
+        			}
+        		}
+        		return set;
+        	}
+        
+        	/** Whether a node is open out of a search: in the open ids (given or chosen), else by openLevels (1: roots only, 0: all). */
+        	public treeIsOpen(node: any): boolean {
+        		if (this.treeOpen != null) {
+        			return this.treeOpen.has(node.key);
+        		}
+        		var levels = this.treeNumber(this.openLevels, 2, 0, 100000);
+        		return node.children.length > 0 && (levels == 0 || node.level < levels);
+        	}
+        
+        	/** The open ids as a set the tree changes, made from openLevels when none was given or chosen yet. */
+        	public treeOpenSet(): any {
+        		if (this.treeOpen == null) {
+        			var set = new Set<string>();
+        			for (var node of this.treeGetModel().order) {
+        				if (this.treeIsOpen(node)) {
+        					set.add(node.key);
+        				}
+        			}
+        			this.treeOpen = set;
+        		}
+        		return this.treeOpen;
+        	}
+        
+        	/** Every open id, in the order of the tree, then the open ids of nodes not given (yet). */
+        	public treeOpenIds(): string[] {
+        		var set = this.treeOpenSet();
+        		var model = this.treeGetModel();
+        		var ids = model.order.filter((node: any) => set.has(node.key)).map((node: any) => node.key);
+        		set.forEach((key: string) => {
+        			if (!model.byKey.has(key)) {
+        				ids.push(key);
+        			}
+        		});
+        		return ids;
+        	}
+        
+        	/** How the search works: filter (default), highlight or off. */
+        	public treeSearchMode(): string {
+        		if (this.search === false) {
+        			return "off";
+        		}
+        		var mode = typeof this.search == "string" ? this.search.trim().toLowerCase() : "";
+        		return mode == "highlight" || mode == "off" ? mode : "filter";
+        	}
+        
+        	/** The search text: the one typed in the field, else the query input. */
+        	public treeCurrentQuery(): string {
+        		if (this.treeQuery == null) {
+        			this.treeQuery = this.treeText(this.query);
+        		}
+        		return this.treeQuery;
+        	}
+        
+        	/** A text without its accents, in lower case, for the search. */
+        	public treeFold(text: string): string {
+        		return ("" + text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        	}
+        
+        	/** The folded title of a node and, for each of its characters, where its letter starts and ends in the title (to mark a match). */
+        	public treeFolded(node: any): any {
+        		if (node.fold == null) {
+        			var text = "";
+        			var starts: number[] = [];
+        			var ends: number[] = [];
+        			var position = 0;
+        			for (var character of Array.from(node.title as string)) {
+        				var folded = this.treeFold(character);
+        				for (var k = 0; k < folded.length; k++) {
+        					starts.push(position);
+        					ends.push(position + character.length);
+        				}
+        				text += folded;
+        				position += character.length;
+        			}
+        			node.fold = { text: text, starts: starts, ends: ends };
+        		}
+        		return node.fold;
+        	}
+        
+        	/** Where the query is found in the title of a node: [{ start, end }] in the title, accents and case ignored. */
+        	public treeRanges(node: any, query: string): any[] {
+        		var ranges: any[] = [];
+        		if (query == "") {
+        			return ranges;
+        		}
+        		var fold = this.treeFolded(node);
+        		var from = 0;
+        		var at = fold.text.indexOf(query, from);
+        		while (at >= 0) {
+        			var start = fold.starts[at];
+        			var end = fold.ends[at + query.length - 1];
+        			var last = ranges.length > 0 ? ranges[ranges.length - 1] : null;
+        			if (last != null && start <= last.end) {
+        				last.end = Math.max(last.end, end);
+        			}
+        			else {
+        				ranges.push({ start: start, end: end });
+        			}
+        			from = at + query.length;
+        			at = fold.text.indexOf(query, from);
+        		}
+        		return ranges;
+        	}
+        
+        	/**
+        	 * What the tree shows: { visible (depth first, each { node, level, kids (its children shown), open, setsize, posinset }),
+        	 * index (id → position in visible), searching, query, mode, matched, count }. Out of a search a node shows its children when
+        	 * it is open. During a search the branches that hold a match are shown open too, without changing the open ids (unless closed
+        	 * during this search); filter keeps only the matches and their parents, highlight keeps every node.
+        	 */
+        	public treeCompute(model: any): any {
+        		var mode = this.treeSearchMode();
+        		var query = mode == "off" ? "" : this.treeFold(this.treeCurrentQuery()).trim();
+        		var searching = query != "";
+        		var matched = new Set<any>();
+        		var holders = new Set<any>();
+        		if (searching) {
+        			for (var node of model.order) {
+        				if (this.treeFolded(node).text.indexOf(query) >= 0) {
+        					matched.add(node);
+        					for (var up = node.parent; up != null && !holders.has(up); up = up.parent) {
+        						holders.add(up);
+        					}
+        				}
+        			}
+        		}
+        		var filter = searching && mode == "filter";
+        		var closed = this.treeQueryClosed;
+        		var kidsOf = (parent: any) => filter ? parent.children.filter((child: any) => matched.has(child) || holders.has(child)) : parent.children;
+        		var isOpen = (parent: any) => this.treeIsOpen(parent) || (searching && holders.has(parent) && !(closed != null && closed.has(parent.key)));
+        		var visible: any[] = [];
+        		var index = new Map<string, number>();
+        		var stack: any[] = [];
+        		var push = (siblings: any[]) => {
+        			for (var i = siblings.length - 1; i >= 0; i--) {
+        				stack.push({ node: siblings[i], setsize: siblings.length, posinset: i + 1 });
+        			}
+        		};
+        		push(filter ? model.roots.filter((root: any) => matched.has(root) || holders.has(root)) : model.roots);
+        		while (stack.length > 0) {
+        			var entry = stack.pop();
+        			entry.level = entry.node.level;
+        			entry.kids = kidsOf(entry.node);
+        			entry.open = entry.kids.length > 0 && isOpen(entry.node);
+        			index.set(entry.node.key, visible.length);
+        			visible.push(entry);
+        			if (entry.open) {
+        				push(entry.kids);
+        			}
+        		}
+        		return { visible: visible, index: index, searching: searching, query: query, mode: mode, matched: matched, count: matched.size, tabbable: null };
+        	}
+        
+        	/** The node the keyboard reaches with Tab: the one it was on, else the chosen node, else the first (a parent shown when hidden). */
+        	public treeTabbable(model: any, view: any): string {
+        		for (var key of [this.treeFocusKey, this.treeKey(this.selectedId)]) {
+        			var node = key != null ? model.byKey.get(key) : null;
+        			while (node != null && !view.index.has(node.key)) {
+        				node = node.parent;
+        			}
+        			if (node != null) {
+        				return node.key;
+        			}
+        		}
+        		return view.visible.length > 0 ? view.visible[0].node.key : null;
+        	}
+        
+        	/** How the tree is drawn: list (default), horizontal or vertical. */
+        	public treeOrientation(): string {
+        		var orientation = typeof this.orientation == "string" ? this.orientation.trim().toLowerCase() : "";
+        		return orientation == "horizontal" || orientation == "vertical" ? orientation : "list";
+        	}
+        
+        	public treeHostElement(): any {
+        		return this.treeHost != null && this.treeHost.nativeElement != null ? this.treeHost.nativeElement : null;
+        	}
+        
+        	/** Whether the tree is drawn narrow (a phone): its width under compactWidth. */
+        	public treeIsCompact(): boolean {
+        		var host = this.treeHostElement();
+        		var width = host != null ? host.clientWidth : 0;
+        		return width > 0 && width < this.treeNumber(this.compactWidth, 480, 0, 4000);
+        	}
+        
+        	public treeObserveSize(): void {
+        		var host = this.treeHostElement();
+        		if (host == null || this.treeResizeObserver != null || typeof ResizeObserver == "undefined") {
+        			return;
+        		}
+        		this.treeResizeObserver = new ResizeObserver(() => {
+        			if (this.treeIsCompact() != this.treeCompact) {
+        				this.treeQueueRender();
+        			}
+        		});
+        		this.treeResizeObserver.observe(host);
+        	}
+        
+        	public treeQueueRender(): void {
+        		if (this.treeRenderTimer != null) {
+        			clearTimeout(this.treeRenderTimer);
+        		}
+        		this.treeRenderTimer = setTimeout(() => {
+        			this.treeRenderTimer = null;
+        			this.treeRender();
+        		}, 0);
+        	}
+        
+        	public treeDestroy(): void {
+        		if (this.treeRenderTimer != null) {
+        			clearTimeout(this.treeRenderTimer);
+        			this.treeRenderTimer = null;
+        		}
+        		if (this.treeResizeObserver != null) {
+        			this.treeResizeObserver.disconnect();
+        			this.treeResizeObserver = null;
+        		}
+        		var host = this.treeHostElement();
+        		if (host != null && this.treeListeners != null) {
+        			host.removeEventListener("click", this.treeListeners.click);
+        			host.removeEventListener("keydown", this.treeListeners.keydown);
+        		}
+        		this.treeListeners = null;
+        	}
+        
+        	/** An element with its class and text (never HTML). */
+        	public treeEl(tag: string, className: string, text?: string): any {
+        		var element = document.createElement(tag);
+        		if (className != "") {
+        			element.className = className;
+        		}
+        		if (text != null) {
+        			element.textContent = text;
+        		}
+        		return element;
+        	}
+        
+        	public treeIcon(name: string): any {
+        		var ns = "http://www.w3.org/2000/svg";
+        		var paths: any = {
+        			chevron: "M9 6l6 6-6 6", minus: "M7 12h10", search: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM15.5 15.5L20 20",
+        			expand: "M7 6l5 5 5-5M7 13l5 5 5-5", collapse: "M7 11l5-5 5 5M7 18l5-5 5 5"
+        		};
+        		var svg = document.createElementNS(ns, "svg");
+        		svg.setAttribute("viewBox", "0 0 24 24");
+        		svg.setAttribute("aria-hidden", "true");
+        		svg.setAttribute("focusable", "false");
+        		var path = document.createElementNS(ns, "path");
+        		path.setAttribute("d", paths[name] || paths.chevron);
+        		path.setAttribute("fill", "none");
+        		path.setAttribute("stroke", "currentColor");
+        		path.setAttribute("stroke-width", "2");
+        		path.setAttribute("stroke-linecap", "round");
+        		path.setAttribute("stroke-linejoin", "round");
+        		svg.appendChild(path);
+        		return svg;
+        	}
+        
+        	/**
+        	 * Draws the tree: its bar (kept from a drawing to the next, the search field keeps its focus and caret) and its nodes (a list,
+        	 * or a diagram over compactWidth). The keyboard stays on its node; a chosen node given by the page has its parents opened
+        	 * (OpenChange, id null) and is scrolled into view inside the tree.
+        	 */
+        	public treeRender(): void {
+        		var host = this.treeHostElement();
+        		if (host == null || typeof document == "undefined") {
+        			return;
+        		}
+        		if (this.treeRenderTimer != null) {
+        			clearTimeout(this.treeRenderTimer);
+        			this.treeRenderTimer = null;
+        		}
+        		if (this.treeOpen == null) {
+        			this.treeOpen = this.treeGivenOpen();
+        		}
+        		var model = this.treeGetModel();
+        		var texts = this.treeTexts();
+        		this.treeCompact = this.treeIsCompact();
+        		var orientation = this.treeOrientation();
+        		var drawn = orientation == "list" || this.treeCompact ? "list" : orientation;
+        		var revealed = this.treeReveal(model);
+        		var shell = this.treeEnsureShell(host);
+        		var focused = this.treeFocusedKey(shell);
+        		if (focused != null) {
+        			this.treeFocusKey = focused;
+        		}
+        		var view = this.treeCompute(model);
+        		view.tabbable = this.treeTabbable(model, view);
+        		var elements = new Map<string, any>();
+        		this.treeState = { model: model, view: view, drawn: drawn, texts: texts, elements: elements };
+        		this.treeUpdateShell(shell, view, texts);
+        		var content = view.visible.length == 0 ? this.treeEl("div", "c8o-tree__empty", model.list.length > 0 && view.searching ? texts.noMatch : texts.empty) :
+        			(drawn == "list" ? this.treeList(view, texts, elements) : this.treeDiagram(view, texts, drawn, elements));
+        		shell.body.textContent = "";
+        		shell.body.appendChild(content);
+        		if (focused != null && view.tabbable != null) {
+        			var again = elements.get(view.tabbable);
+        			if (again != null && typeof again.focus == "function") {
+        				again.focus({ preventScroll: true });
+        			}
+        		}
+        		if (revealed != null) {
+        			this.treeScrollIntoView(elements.get(revealed.key));
+        			if (revealed.opened) {
+        				this.OpenChange.emit({ openIds: this.treeOpenIds(), id: null, open: true });
+        			}
+        		}
+        	}
+        
+        	/** The chosen node given by the page, once its node is given: its closed parents open; null when there is nothing to show. */
+        	public treeReveal(model: any): any {
+        		if (this.treeRevealKey == null) {
+        			return null;
+        		}
+        		var node = model.byKey.get(this.treeRevealKey);
+        		if (node == null) {
+        			return null;
+        		}
+        		this.treeRevealKey = null;
+        		var opened = false;
+        		for (var up = node.parent; up != null; up = up.parent) {
+        			if (!this.treeIsOpen(up)) {
+        				this.treeOpenSet().add(up.key);
+        				opened = true;
+        			}
+        			if (this.treeQueryClosed != null) {
+        				this.treeQueryClosed.delete(up.key);
+        			}
+        		}
+        		this.treeFocusKey = node.key;
+        		return { key: node.key, opened: opened };
+        	}
+        
+        	/** The node that holds the keyboard focus (or a button in it), null when the focus is elsewhere. */
+        	public treeFocusedKey(shell: any): string {
+        		var active: any = typeof document != "undefined" ? document.activeElement : null;
+        		if (active == null || !shell.body.contains(active) || typeof active.closest != "function") {
+        			return null;
+        		}
+        		var item = active.closest("[data-tree-id]");
+        		return item != null ? item.getAttribute("data-tree-id") : null;
+        	}
+        
+        	/** The frame of the tree, made once: its bar (search field, count, expand and collapse all) and its body. */
+        	public treeEnsureShell(host: any): any {
+        		if (this.treeShell != null && this.treeShell.root.parentNode === host) {
+        			return this.treeShell;
+        		}
+        		var root = this.treeEl("div", "c8o-tree");
+        		var bar = this.treeEl("div", "c8o-tree__bar");
+        		var search = this.treeEl("div", "c8o-tree__search");
+        		search.appendChild(this.treeIcon("search"));
+        		var input = this.treeEl("input", "c8o-tree__search-input");
+        		input.type = "search";
+        		input.setAttribute("autocomplete", "off");
+        		input.setAttribute("spellcheck", "false");
+        		input.setAttribute("data-tree-search", "");
+        		input.addEventListener("input", (event: any) => {
+        			if (event == null || event.isComposing !== true) {
+        				this.treeOnQueryInput(input.value);
+        			}
+        		});
+        		input.addEventListener("compositionend", () => this.treeOnQueryInput(input.value));
+        		input.addEventListener("keydown", (event: any) => this.treeOnSearchKey(event));
+        		search.appendChild(input);
+        		bar.appendChild(search);
+        		var count = this.treeEl("span", "c8o-tree__count");
+        		count.setAttribute("role", "status");
+        		count.setAttribute("aria-live", "polite");
+        		count.setAttribute("aria-atomic", "true");
+        		bar.appendChild(count);
+        		var actions = this.treeEl("div", "c8o-tree__actions");
+        		var buttons: any[] = [];
+        		for (var name of ["expand", "collapse"]) {
+        			var button = this.treeEl("button", "c8o-tree__button");
+        			button.type = "button";
+        			button.setAttribute("data-tree-action", name);
+        			button.appendChild(this.treeIcon(name));
+        			button.appendChild(this.treeEl("span", "c8o-tree__button-text"));
+        			actions.appendChild(button);
+        			buttons.push(button);
+        		}
+        		bar.appendChild(actions);
+        		root.appendChild(bar);
+        		var body = this.treeEl("div", "c8o-tree__body");
+        		root.appendChild(body);
+        		host.textContent = "";
+        		host.appendChild(root);
+        		this.treeShell = { root: root, bar: bar, search: search, input: input, count: count, actions: actions, expand: buttons[0], collapse: buttons[1], body: body };
+        		return this.treeShell;
+        	}
+        
+        	/** The bar and the frame as the inputs say: texts, the field following the query, the count of matches, loading, maxHeight. */
+        	public treeUpdateShell(shell: any, view: any, texts: any): void {
+        		var loading = this.treeBoolean(this.loading, false);
+        		var expandButtons = this.treeBoolean(this.expandButtons, true);
+        		shell.root.className = "c8o-tree c8o-tree--" + this.treeState.drawn + (this.treeCompact ? " is-compact" : "") + (loading ? " is-loading" : "");
+        		shell.root.setAttribute("aria-busy", loading ? "true" : "false");
+        		shell.bar.hidden = view.mode == "off" && !expandButtons;
+        		shell.search.hidden = view.mode == "off";
+        		shell.count.hidden = view.mode == "off";
+        		shell.actions.hidden = !expandButtons;
+        		shell.input.placeholder = texts.search;
+        		shell.input.setAttribute("aria-label", texts.search);
+        		var query = this.treeCurrentQuery();
+        		if (shell.input.value != query) {
+        			shell.input.value = query;
+        		}
+        		var count = !view.searching ? "" : (view.count == 0 ? texts.noMatch : (view.count == 1 ? texts.result.replace("{n}", "1") : texts.results.replace("{n}", "" + view.count)));
+        		if (shell.count.textContent != count) {
+        			shell.count.textContent = count;
+        		}
+        		var labelButton = (button: any, text: string) => {
+        			button.querySelector(".c8o-tree__button-text").textContent = text;
+        			button.setAttribute("aria-label", text);
+        			button.title = text;
+        		};
+        		labelButton(shell.expand, texts.expandAll);
+        		labelButton(shell.collapse, texts.collapseAll);
+        		var maxHeight = this.treeNumber(this.maxHeight, 0, 0, 100000);
+        		shell.body.style.maxHeight = maxHeight > 0 ? maxHeight + "px" : "";
+        	}
+        
+        	/** The element of the nodes: role tree, named by ariaLabel (else the built-in name), busy while loading. */
+        	public treeTreeElement(className: string, texts: any): any {
+        		var tree = this.treeEl("div", className);
+        		tree.setAttribute("role", "tree");
+        		tree.setAttribute("aria-label", typeof this.ariaLabel == "string" && this.ariaLabel.trim() != "" ? this.ariaLabel.trim() : texts.tree);
+        		tree.setAttribute("aria-busy", this.treeBoolean(this.loading, false) ? "true" : "false");
+        		return tree;
+        	}
+        
+        	/** A node of the tree (a row of the list, a card of a diagram): role treeitem, its level, its place, open, chosen, its style. */
+        	public treeItem(className: string, entry: any, view: any): any {
+        		var node = entry.node;
+        		var item = this.treeEl("div", className);
+        		item.setAttribute("role", "treeitem");
+        		item.setAttribute("data-tree-id", node.key);
+        		item.setAttribute("aria-level", "" + entry.level);
+        		item.setAttribute("aria-setsize", "" + entry.setsize);
+        		item.setAttribute("aria-posinset", "" + entry.posinset);
+        		if (entry.kids.length > 0) {
+        			item.setAttribute("aria-expanded", entry.open ? "true" : "false");
+        			item.classList.add(entry.open ? "is-open" : "is-closed");
+        		}
+        		var selected = this.treeKey(this.selectedId) == node.key;
+        		item.setAttribute("aria-selected", selected ? "true" : "false");
+        		if (selected) {
+        			item.classList.add("is-selected");
+        		}
+        		if (view.searching && view.matched.has(node)) {
+        			item.classList.add("is-match");
+        		}
+        		item.tabIndex = node.key == view.tabbable ? 0 : -1;
+        		this.treeApplyStyle(item, node.style);
+        		return item;
+        	}
+        
+        	/** The style of a node { background, color, borderColor, fontWeight, fontStyle }, as CSS variables of its element; colors checked. */
+        	public treeApplyStyle(element: any, value: any): void {
+        		var style = this.treeParseObject(value);
+        		var set = (name: string, given: string) => {
+        			if (given != "") {
+        				element.style.setProperty(name, given);
+        			}
+        		};
+        		var background = this.treeColor(style.background);
+        		set("--c8o-tree-own-background", background);
+        		var color = this.treeColor(style.color);
+        		set("--c8o-tree-own-color", color != "" || background == "" ? color : this.treeContrast(background));
+        		var border = this.treeColor(style.borderColor);
+        		set("--c8o-tree-own-border", border);
+        		if (border != "") {
+        			element.classList.add("has-border");
+        		}
+        		var weight = style.fontWeight == null ? "" : ("" + style.fontWeight).trim().toLowerCase();
+        		set("--c8o-tree-own-weight", /^(?:bold|normal|[1-9]00)$/.test(weight) ? weight : "");
+        		var fontStyle = style.fontStyle == null ? "" : ("" + style.fontStyle).trim().toLowerCase();
+        		set("--c8o-tree-own-style", fontStyle == "italic" || fontStyle == "normal" ? fontStyle : "");
+        	}
+        
+        	/** The title of a node, the matches of the search in <mark> (made of text nodes, never HTML). */
+        	public treeTitle(node: any, view: any): any {
+        		var title = this.treeEl("span", "c8o-tree__title");
+        		var ranges = view.searching && view.matched.has(node) ? this.treeRanges(node, view.query) : [];
+        		var last = 0;
+        		for (var range of ranges) {
+        			if (range.start > last) {
+        				title.appendChild(document.createTextNode(node.title.substring(last, range.start)));
+        			}
+        			title.appendChild(this.treeEl("mark", "c8o-tree__mark", node.title.substring(range.start, range.end)));
+        			last = range.end;
+        		}
+        		if (last < node.title.length) {
+        			title.appendChild(document.createTextNode(node.title.substring(last)));
+        		}
+        		return title;
+        	}
+        
+        	public treeDot(color: string, className: string): any {
+        		var dot = this.treeEl("span", className);
+        		dot.setAttribute("aria-hidden", "true");
+        		if (color != "") {
+        			dot.style.setProperty("--c8o-tree-dot-color", color);
+        		}
+        		return dot;
+        	}
+        
+        	/** The badge of a node { text, color } (or a text, a number), after its title; null for none. */
+        	public treeBadge(value: any): any {
+        		if (value == null || value === "") {
+        			return null;
+        		}
+        		var given = typeof value == "object" && !Array.isArray(value) ? value : { text: value };
+        		var text = this.treeText(given.text != null ? given.text : given.value);
+        		if (text == "") {
+        			return null;
+        		}
+        		var badge = this.treeEl("span", "c8o-tree__badge", text);
+        		var color = this.treeColor(given.color);
+        		if (color != "") {
+        			badge.style.setProperty("--c8o-tree-badge-color", color);
+        			badge.classList.add("has-color");
+        		}
+        		return badge;
+        	}
+        
+        	/** The button that opens or closes a node (a chevron; on a closed card of a diagram, +N its children); never NodeClicked. */
+        	public treeToggleButton(entry: any, texts: any, diagram: boolean): any {
+        		var button = this.treeEl("button", "c8o-tree__toggle" + (diagram ? " c8o-tree__toggle--node" : ""));
+        		button.type = "button";
+        		button.tabIndex = -1;
+        		// the node itself is the treeitem the keyboard and screen readers use (aria-expanded, → and ←); the button is for a pointer
+        		button.setAttribute("aria-hidden", "true");
+        		button.setAttribute("data-tree-toggle", entry.node.key);
+        		var label = entry.open ? texts.collapse : texts.expand;
+        		if (diagram && !entry.open) {
+        			button.appendChild(this.treeEl("span", "c8o-tree__more", "+" + entry.kids.length));
+        			label += " (" + texts.more.replace("{n}", "" + entry.kids.length) + ")";
+        		}
+        		else {
+        			button.appendChild(this.treeIcon(diagram ? "minus" : "chevron"));
+        		}
+        		button.setAttribute("aria-label", label);
+        		button.title = label;
+        		return button;
+        	}
+        
+        	/** The columns of the list { label, width (px), align (start, end) }. */
+        	public treeColumns(): any[] {
+        		return this.treeParseArray(this.columns).map((column: any) => {
+        			var given = column != null && typeof column == "object" ? column : { label: column };
+        			var align = given.align == null ? "" : ("" + given.align).trim().toLowerCase();
+        			return {
+        				label: this.treeText(given.label), width: this.treeNumber(given.width, 0, 0, 4000),
+        				align: align == "end" || align == "right" ? "end" : (align == "center" ? "center" : "start")
+        			};
+        		});
+        	}
+        
+        	/** The list: a header of the columns (hidden from screen readers), then a row a node shown, indented by its level. */
+        	public treeList(view: any, texts: any, elements: any): any {
+        		var columns = this.treeColumns();
+        		var wrap = this.treeEl("div", "c8o-tree__list-wrap" + (columns.length > 0 ? " has-columns" : ""));
+        		var template = "minmax(12rem, 1fr)";
+        		var minWidth = 192;
+        		for (var column of columns) {
+        			template += " " + (column.width > 0 ? column.width + "px" : "minmax(6rem, 0.6fr)");
+        			minWidth += column.width > 0 ? column.width : 96;
+        		}
+        		wrap.style.setProperty("--c8o-tree-grid", template);
+        		if (columns.length > 0) {
+        			wrap.style.minWidth = minWidth + "px";
+        			var head = this.treeEl("div", "c8o-tree__head");
+        			head.setAttribute("aria-hidden", "true");
+        			head.appendChild(this.treeEl("div", "c8o-tree__head-cell"));
+        			for (var column of columns) {
+        				head.appendChild(this.treeEl("div", "c8o-tree__head-cell is-" + column.align, column.label));
+        			}
+        			wrap.appendChild(head);
+        		}
+        		var tree = this.treeTreeElement("c8o-tree__list", texts);
+        		for (var entry of view.visible) {
+        			var row = this.treeRow(entry, view, columns, texts);
+        			elements.set(entry.node.key, row);
+        			tree.appendChild(row);
+        		}
+        		wrap.appendChild(tree);
+        		return wrap;
+        	}
+        
+        	/** A row of the list: its indent, its toggle, its dot, its title (its meta under it on a phone), its badge, then its cells. */
+        	public treeRow(entry: any, view: any, columns: any[], texts: any): any {
+        		var node = entry.node;
+        		var row = this.treeItem("c8o-tree__row", entry, view);
+        		row.style.setProperty("--c8o-tree-level", "" + (entry.level - 1));
+        		var main = this.treeEl("div", "c8o-tree__main");
+        		var indent = this.treeEl("span", "c8o-tree__indent");
+        		indent.setAttribute("aria-hidden", "true");
+        		main.appendChild(indent);
+        		main.appendChild(entry.kids.length > 0 ? this.treeToggleButton(entry, texts, false) : this.treeEl("span", "c8o-tree__toggle-space"));
+        		if (node.color != "") {
+        			main.appendChild(this.treeDot(node.color, "c8o-tree__dot"));
+        		}
+        		var label = this.treeEl("span", "c8o-tree__label");
+        		var title = this.treeTitle(node, view);
+        		title.title = node.title;
+        		label.appendChild(title);
+        		if (this.treeCompact && node.meta != "") {
+        			label.appendChild(this.treeEl("span", "c8o-tree__meta", node.meta));
+        		}
+        		main.appendChild(label);
+        		var badge = this.treeBadge(node.badge);
+        		if (badge != null) {
+        			main.appendChild(badge);
+        		}
+        		row.appendChild(main);
+        		for (var i = 0; i < columns.length; i++) {
+        			row.appendChild(this.treeCell(node.cells[i], columns[i]));
+        		}
+        		return row;
+        	}
+        
+        	/**
+        	 * A cell of a row { text, color, background, bold, italic, pill, dot, prefix, suffix } (or a text, a number): pill (a color, or
+        	 * true) draws the text as a pill, dot (true or a color) a small dot before it, prefix and suffix short texts in its color.
+        	 */
+        	public treeCell(value: any, column: any): any {
+        		var cell = this.treeEl("div", "c8o-tree__cell is-" + column.align);
+        		if (column.label != "") {
+        			cell.appendChild(this.treeEl("span", "c8o-tree__sr", column.label + ": "));
+        		}
+        		if (value == null || value === "") {
+        			return cell;
+        		}
+        		var given = typeof value == "object" && !Array.isArray(value) ? value : { text: value };
+        		var background = this.treeColor(given.background);
+        		if (background != "") {
+        			cell.style.setProperty("--c8o-tree-cell-background", background);
+        			cell.classList.add("has-background");
+        		}
+        		var color = this.treeColor(given.color);
+        		if (color == "" && background != "") {
+        			color = this.treeContrast(background);
+        		}
+        		if (color != "") {
+        			cell.style.setProperty("--c8o-tree-cell-color", color);
+        			cell.classList.add("has-color");
+        		}
+        		if (given.bold === true) {
+        			cell.classList.add("is-bold");
+        		}
+        		if (given.italic === true) {
+        			cell.classList.add("is-italic");
+        		}
+        		if (given.dot != null && given.dot !== false && given.dot !== "") {
+        			cell.appendChild(this.treeDot(typeof given.dot == "string" ? this.treeColor(given.dot) : "", "c8o-tree__cell-dot"));
+        		}
+        		var prefix = this.treeText(given.prefix);
+        		if (prefix != "") {
+        			cell.appendChild(this.treeEl("span", "c8o-tree__prefix", prefix));
+        		}
+        		var text = this.treeText(given.text != null ? given.text : given.value);
+        		if (given.pill != null && given.pill !== false && given.pill !== "") {
+        			var pill = this.treeEl("span", "c8o-tree__pill", text);
+        			var pillColor = typeof given.pill == "string" ? this.treeColor(given.pill) : "";
+        			if (pillColor != "") {
+        				pill.style.setProperty("--c8o-tree-pill", pillColor);
+        			}
+        			cell.appendChild(pill);
+        		}
+        		else if (text != "") {
+        			cell.appendChild(this.treeEl("span", "c8o-tree__cell-text", text));
+        		}
+        		var suffix = this.treeText(given.suffix);
+        		if (suffix != "") {
+        			cell.appendChild(this.treeEl("span", "c8o-tree__suffix", suffix));
+        		}
+        		return cell;
+        	}
+        
+        	/**
+        	 * The tidy layout of the nodes shown: each node shown without its children (a leaf, a closed branch) takes the next slot, an
+        	 * open node is centred on its first and last child: { centers (id → slot), slots, levels }.
+        	 */
+        	public treeLayout(view: any): any {
+        		var centers = new Map<string, number>();
+        		var slots = 0;
+        		var levels = 0;
+        		for (var entry of view.visible) {
+        			levels = Math.max(levels, entry.level);
+        			if (!entry.open) {
+        				centers.set(entry.node.key, slots++);
+        			}
+        		}
+        		for (var i = view.visible.length - 1; i >= 0; i--) {
+        			var open = view.visible[i];
+        			if (open.open) {
+        				centers.set(open.node.key, (centers.get(open.kids[0].key) + centers.get(open.kids[open.kids.length - 1].key)) / 2);
+        			}
+        		}
+        		return { centers: centers, slots: slots, levels: levels };
+        	}
+        
+        	/** An orthogonal elbow from a parent to a child (horizontal: right-middle to left-middle; vertical: bottom-centre to top-centre). */
+        	public treeElbow(x1: number, y1: number, x2: number, y2: number, horizontal: boolean): string {
+        		var round = (value: number) => Math.round(value * 2) / 2;
+        		var path = (a: number, b: number) => horizontal ? round(a) + " " + round(b) : round(b) + " " + round(a);
+        		// in the frame of the orientation: u along the levels, v along the siblings
+        		var u1 = horizontal ? x1 : y1;
+        		var v1 = horizontal ? y1 : x1;
+        		var u2 = horizontal ? x2 : y2;
+        		var v2 = horizontal ? y2 : x2;
+        		if (Math.abs(v2 - v1) < 0.5) {
+        			return "M" + path(u1, v1) + "L" + path(u2, v2);
+        		}
+        		var middle = (u1 + u2) / 2;
+        		var radius = Math.min(6, Math.abs(v2 - v1) / 2, Math.abs(u2 - u1) / 2);
+        		var sign = v2 > v1 ? 1 : -1;
+        		return "M" + path(u1, v1) + "L" + path(middle - radius, v1) + "Q" + path(middle, v1) + " " + path(middle, v1 + sign * radius) +
+        			"L" + path(middle, v2 - sign * radius) + "Q" + path(middle, v2) + " " + path(middle + radius, v2) + "L" + path(u2, v2);
+        	}
+        
+        	/**
+        	 * A diagram: the nodes shown as cards placed by the tidy layout (horizontal: the levels from left to right, vertical: from top
+        	 * to bottom), the connectors in one SVG layer under them; only the nodes shown are drawn.
+        	 */
+        	public treeDiagram(view: any, texts: any, orientation: string, elements: any): any {
+        		var horizontal = orientation == "horizontal";
+        		var width = this.treeNumber(this.nodeWidth, 0, 0, 2000);
+        		if (width < 80) {
+        			width = horizontal ? 220 : 180;
+        		}
+        		var height = 72;
+        		var levelGap = horizontal ? 56 : 48;
+        		var siblingGap = horizontal ? 14 : 18;
+        		var pad = 16;
+        		var layout = this.treeLayout(view);
+        		var slotSize = horizontal ? height + siblingGap : width + siblingGap;
+        		var levelSize = horizontal ? width + levelGap : height + levelGap;
+        		var boxes = new Map<string, any>();
+        		for (var entry of view.visible) {
+        			var along = pad + layout.centers.get(entry.node.key) * slotSize;
+        			var across = pad + (entry.level - 1) * levelSize;
+        			boxes.set(entry.node.key, horizontal ? { x: across, y: along, w: width, h: height } : { x: along, y: across, w: width, h: height });
+        		}
+        		var levelsLength = pad * 2 + layout.levels * levelSize - levelGap;
+        		var slotsLength = pad * 2 + layout.slots * slotSize - siblingGap;
+        		var canvas = this.treeTreeElement("c8o-tree__canvas is-" + orientation, texts);
+        		canvas.style.width = (horizontal ? levelsLength : slotsLength) + "px";
+        		canvas.style.height = (horizontal ? slotsLength : levelsLength) + "px";
+        		var d = "";
+        		for (var parent of view.visible) {
+        			if (!parent.open) {
+        				continue;
+        			}
+        			var from = boxes.get(parent.node.key);
+        			for (var kid of parent.kids) {
+        				var to = boxes.get(kid.key);
+        				d += horizontal ? this.treeElbow(from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2, true) :
+        					this.treeElbow(from.x + from.w / 2, from.y + from.h, to.x + to.w / 2, to.y, false);
+        			}
+        		}
+        		var ns = "http://www.w3.org/2000/svg";
+        		var svg = document.createElementNS(ns, "svg");
+        		svg.setAttribute("class", "c8o-tree__links");
+        		svg.setAttribute("aria-hidden", "true");
+        		svg.setAttribute("focusable", "false");
+        		svg.setAttribute("width", canvas.style.width.replace("px", ""));
+        		svg.setAttribute("height", canvas.style.height.replace("px", ""));
+        		var links = document.createElementNS(ns, "path");
+        		links.setAttribute("d", d);
+        		svg.appendChild(links);
+        		canvas.appendChild(svg);
+        		for (var shown of view.visible) {
+        			var node = shown.node;
+        			var box = boxes.get(node.key);
+        			var card = this.treeItem("c8o-tree__node", shown, view);
+        			card.style.left = box.x + "px";
+        			card.style.top = box.y + "px";
+        			card.style.width = box.w + "px";
+        			card.style.height = box.h + "px";
+        			card.title = node.title + (node.meta != "" ? "\n" + node.meta : "");
+        			var head = this.treeEl("div", "c8o-tree__node-head");
+        			if (node.color != "") {
+        				head.appendChild(this.treeDot(node.color, "c8o-tree__dot"));
+        			}
+        			head.appendChild(this.treeTitle(node, view));
+        			var badge = this.treeBadge(node.badge);
+        			if (badge != null) {
+        				head.appendChild(badge);
+        			}
+        			card.appendChild(head);
+        			if (node.meta != "") {
+        				card.appendChild(this.treeEl("div", "c8o-tree__meta", node.meta));
+        			}
+        			if (shown.kids.length > 0) {
+        				card.appendChild(this.treeToggleButton(shown, texts, true));
+        			}
+        			elements.set(node.key, card);
+        			canvas.appendChild(card);
+        		}
+        		return canvas;
+        	}
+        
+        	/** Scrolls the body of the tree (not the page) so that a node is in view, the least needed (nearest); the focus stays where it is. */
+        	public treeScrollIntoView(element: any): void {
+        		var body = this.treeShell != null ? this.treeShell.body : null;
+        		if (body == null || element == null || typeof element.getBoundingClientRect != "function") {
+        			return;
+        		}
+        		var box = element.getBoundingClientRect();
+        		var frame = body.getBoundingClientRect();
+        		var top = frame.top + (body.clientTop || 0);
+        		var left = frame.left + (body.clientLeft || 0);
+        		var height = body.clientHeight || 0;
+        		var width = body.clientWidth || 0;
+        		if (height > 0) {
+        			if (box.top < top) {
+        				body.scrollTop -= top - box.top;
+        			}
+        			else if (box.bottom > top + height) {
+        				body.scrollTop += Math.min(box.bottom - top - height, box.top - top);
+        			}
+        		}
+        		if (width > 0) {
+        			if (box.left < left) {
+        				body.scrollLeft -= left - box.left;
+        			}
+        			else if (box.right > left + width) {
+        				body.scrollLeft += Math.min(box.right - left - width, box.left - left);
+        			}
+        		}
+        	}
+        
+        	/** Opens or closes a node shown (open: the state wanted, else the other one), then tells OpenChange. */
+        	public treeToggle(key: string, open?: boolean): void {
+        		if (this.treeState == null) {
+        			return;
+        		}
+        		var view = this.treeState.view;
+        		var position = view.index.get(key);
+        		var entry = position != null ? view.visible[position] : null;
+        		if (entry == null || entry.kids.length == 0) {
+        			return;
+        		}
+        		var next = open == null ? !entry.open : open;
+        		if (next == entry.open) {
+        			return;
+        		}
+        		var set = this.treeOpenSet();
+        		if (next) {
+        			set.add(key);
+        			if (this.treeQueryClosed != null) {
+        				this.treeQueryClosed.delete(key);
+        			}
+        		}
+        		else {
+        			set.delete(key);
+        			if (view.searching) {
+        				if (this.treeQueryClosed == null) {
+        					this.treeQueryClosed = new Set<string>();
+        				}
+        				this.treeQueryClosed.add(key);
+        			}
+        		}
+        		this.treeRender();
+        		this.OpenChange.emit({ openIds: this.treeOpenIds(), id: key, open: next });
+        	}
+        
+        	/** Expand all (every node that has children) or collapse all, then OpenChange with id null. */
+        	public treeExpandAll(open: boolean): void {
+        		var model = this.treeGetModel();
+        		var set = new Set<string>();
+        		var closed = new Set<string>();
+        		for (var node of model.order) {
+        			if (node.children.length > 0) {
+        				(open ? set : closed).add(node.key);
+        			}
+        		}
+        		this.treeOpen = set;
+        		// during a search, collapse all also closes the branches the search opened
+        		this.treeQueryClosed = open ? null : closed;
+        		this.treeRender();
+        		this.OpenChange.emit({ openIds: this.treeOpenIds(), id: null, open: open });
+        	}
+        
+        	/** A node chosen (a click, Enter, Space): with clickToggles a parent also opens or closes, then NodeClicked. */
+        	public treeActivate(key: string): void {
+        		if (this.treeState == null) {
+        			return;
+        		}
+        		var node = this.treeState.model.byKey.get(key);
+        		if (node == null) {
+        			return;
+        		}
+        		this.treeSetTabbable(key);
+        		var position = this.treeState.view.index.get(key);
+        		var entry = position != null ? this.treeState.view.visible[position] : null;
+        		if (entry != null && entry.kids.length > 0 && this.treeBoolean(this.clickToggles, true)) {
+        			this.treeToggle(key);
+        		}
+        		var after = this.treeState.view.index.get(key);
+        		var open = after != null ? this.treeState.view.visible[after].open : false;
+        		this.NodeClicked.emit({ id: node.key, title: node.title, level: node.level, hasChildren: node.children.length > 0, open: open, data: node.data });
+        	}
+        
+        	/** The node the keyboard reaches with Tab (roving tabindex), without drawing again. */
+        	public treeSetTabbable(key: string): any {
+        		var state = this.treeState;
+        		var element = state != null ? state.elements.get(key) : null;
+        		if (element == null) {
+        			return null;
+        		}
+        		var previous = state.view.tabbable != null ? state.elements.get(state.view.tabbable) : null;
+        		if (previous != null && previous !== element) {
+        			previous.tabIndex = -1;
+        		}
+        		element.tabIndex = 0;
+        		state.view.tabbable = key;
+        		this.treeFocusKey = key;
+        		return element;
+        	}
+        
+        	/** The keyboard on the node at a position of the nodes shown. */
+        	public treeMoveFocus(position: number): void {
+        		var view = this.treeState != null ? this.treeState.view : null;
+        		if (view == null || position == null || position < 0 || position >= view.visible.length) {
+        			return;
+        		}
+        		var element = this.treeSetTabbable(view.visible[position].node.key);
+        		if (element != null && typeof element.focus == "function") {
+        			element.focus();
+        		}
+        	}
+        
+        	/** A click in the tree: expand or collapse all, a toggle (opens or closes only), a node (treeActivate). */
+        	public treeOnClick(event: any): void {
+        		var target = event != null && event.target != null && typeof event.target.closest == "function" ? event.target : null;
+        		if (target == null || this.treeState == null) {
+        			return;
+        		}
+        		var action = target.closest("[data-tree-action]");
+        		if (action != null) {
+        			this.treeExpandAll(action.getAttribute("data-tree-action") == "expand");
+        			return;
+        		}
+        		var toggle = target.closest("[data-tree-toggle]");
+        		if (toggle != null) {
+        			var key = toggle.getAttribute("data-tree-toggle");
+        			this.treeToggle(key);
+        			var node = this.treeSetTabbable(key);
+        			if (node != null && typeof node.focus == "function") {
+        				node.focus({ preventScroll: true });
+        			}
+        			return;
+        		}
+        		var item = target.closest("[data-tree-id]");
+        		if (item != null) {
+        			this.treeActivate(item.getAttribute("data-tree-id"));
+        		}
+        	}
+        
+        	/** The keys of a tree (WAI-ARIA): ↓ ↑ the next and previous node, → opens or goes to the first child, ← closes or goes to the parent, Home, End, Enter and Space choose. */
+        	public treeOnKeyDown(event: any): void {
+        		var target = event != null && event.target != null && typeof event.target.closest == "function" ? event.target : null;
+        		if (target == null || this.treeState == null || target.closest("[data-tree-search]") != null) {
+        			return;
+        		}
+        		var item = target.closest("[data-tree-id]");
+        		var view = this.treeState.view;
+        		var key = item != null ? item.getAttribute("data-tree-id") : null;
+        		var position = key != null ? view.index.get(key) : null;
+        		if (position == null) {
+        			return;
+        		}
+        		var entry = view.visible[position];
+        		switch (event.key) {
+        			case "ArrowDown":
+        				this.treeMoveFocus(position + 1);
+        				break;
+        			case "ArrowUp":
+        				this.treeMoveFocus(position - 1);
+        				break;
+        			case "Home":
+        				this.treeMoveFocus(0);
+        				break;
+        			case "End":
+        				this.treeMoveFocus(view.visible.length - 1);
+        				break;
+        			case "ArrowRight":
+        				if (entry.kids.length > 0 && !entry.open) {
+        					this.treeToggle(key, true);
+        				}
+        				else if (entry.open) {
+        					this.treeMoveFocus(position + 1);
+        				}
+        				break;
+        			case "ArrowLeft":
+        				if (entry.open) {
+        					this.treeToggle(key, false);
+        				}
+        				else if (entry.node.parent != null && view.index.has(entry.node.parent.key)) {
+        					this.treeMoveFocus(view.index.get(entry.node.parent.key));
+        				}
+        				break;
+        			case "Enter":
+        			case " ":
+        			case "Spacebar":
+        				this.treeActivate(key);
+        				break;
+        			default:
+        				return;
+        		}
+        		if (typeof event.preventDefault == "function") {
+        			event.preventDefault();
+        		}
+        	}
+        
+        	/** The search text typed: the nodes drawn again (the field kept), then QueryChange { query, count }. */
+        	public treeOnQueryInput(value: string): void {
+        		var query = value == null ? "" : "" + value;
+        		if (query == this.treeCurrentQuery()) {
+        			return;
+        		}
+        		this.treeQuery = query;
+        		this.treeQueryClosed = null;
+        		this.treeRender();
+        		this.QueryChange.emit({ query: query, count: this.treeState != null ? this.treeState.view.count : 0 });
+        	}
+        
+        	/** In the search field: Escape empties it, ↓ goes to the nodes. */
+        	public treeOnSearchKey(event: any): void {
+        		if (event == null || this.treeShell == null) {
+        			return;
+        		}
+        		if ((event.key == "Escape" || event.key == "Esc") && this.treeShell.input.value != "") {
+        			event.preventDefault();
+        			event.stopPropagation();
+        			this.treeShell.input.value = "";
+        			this.treeOnQueryInput("");
+        		}
+        		else if (event.key == "ArrowDown" && this.treeState != null && this.treeState.view.tabbable != null) {
+        			event.preventDefault();
+        			this.treeMoveFocus(this.treeState.view.index.get(this.treeState.view.tabbable));
+        		}
+        	}
+        	/*End_c8o_CompFunction*/
+        '
+↓nodes [ngx.components.UICompVariable-1820090000001]: 
+  comment: '<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p>'
+  value: '[{"id":1,"title":"Company"},{"id":2,"parentId":1,"title":"Sales"},{"id":3,"parentId":1,"title":"Support"}]'
+↓columns [ngx.components.UICompVariable-1820090000002]: 
+  comment: '<p>The columns of the list after the title (array or JSON string): <code>[{&quot;label&quot;:&quot;Status&quot;,&quot;width&quot;:120,&quot;align&quot;:&quot;start&quot;},{&quot;label&quot;:&quot;Score&quot;,&quot;align&quot;:&quot;end&quot;}]</code>, the cells of each node aligned under them, a header above. width in pixels (optional), align start or end. Diagrams leave them out (they show meta).</p>'
+  value: '[]'
+↓orientation [ngx.components.UICompVariable-1820090000003]: 
+  comment: '<p>How the nodes are drawn: <code>&#x27;list&#x27;</code> (an indented list, default), <code>&#x27;horizontal&#x27;</code> (a diagram from left to right, each parent centred on its children, as a strategy map) or <code>&#x27;vertical&#x27;</code> (a diagram from top to bottom, an org chart). Under compactWidth a diagram is drawn as the list.</p>'
+  value: '''list'''
+↓openIds [ngx.components.UICompVariable-1820090000004]: 
+  comment: '<p>The ids of the open nodes (array, JSON array or ids separated by commas), or null. A new value is adopted by the tree; null: openLevels decides. OpenChange gives the open ids after each change, to give them back here.</p>'
+↓openLevels [ngx.components.UICompVariable-1820090000005]: 
+  comment: '<p>The levels shown at first when openIds is null: 1 the roots only, 2 the roots and their children (default)…, 0 every level.</p>'
+  value: 2
+↓selectedId [ngx.components.UICompVariable-1820090000006]: 
+  comment: '<p>The id of the chosen node (marked, aria-selected). When it changes to a node in a closed branch, its parents open (OpenChange, id null) and the node is scrolled into view inside the tree, the focus left where it is.</p>'
+↓query [ngx.components.UICompVariable-1820090000007]: 
+  comment: '<p>The search text. The search field of the tree follows it, and gives the text typed in QueryChange.</p>'
+↓search [ngx.components.UICompVariable-1820090000008]: 
+  comment: '<p>The search: <code>&#x27;filter&#x27;</code> (default: only the nodes whose title holds the text, accents and case ignored, and their parents), <code>&#x27;highlight&#x27;</code> (every node stays, the branches holding a match open) or <code>&#x27;off&#x27;</code> (no search field). The matches are marked, their count shown and announced; the branches of the matches are shown open without changing the open ids.</p>'
+  value: '''filter'''
+↓expandButtons [ngx.components.UICompVariable-1820090000009]: 
+  comment: '<p>Shows the Expand all and Collapse all buttons (OpenChange with every parent id, or none).</p>'
+  value: true
+↓clickToggles [ngx.components.UICompVariable-1820090000010]: 
+  comment: '<p>A click (or Enter, Space) on a node that has children also opens or closes it, besides NodeClicked; its toggle button only opens or closes it.</p>'
+  value: true
+↓compactWidth [ngx.components.UICompVariable-1820090000011]: 
+  comment: '<p>Under this width in pixels (a phone), a diagram is drawn as the list and the list shows meta under the titles.</p>'
+  value: 480
+↓nodeWidth [ngx.components.UICompVariable-1820090000012]: 
+  comment: '<p>The width in pixels of a node of a diagram; 0: 220 horizontal, 180 vertical.</p>'
+  value: 0
+↓maxHeight [ngx.components.UICompVariable-1820090000013]: 
+  comment: '<p>The height in pixels the nodes scroll in; 0: no limit.</p>'
+  value: 0
+↓loading [ngx.components.UICompVariable-1820090000014]: 
+  comment: '<p>True while the nodes are read: the tree is dimmed and aria-busy.</p>'
+  value: false
+↓locale [ngx.components.UICompVariable-1820090000015]: 
+  comment: '<p>The language of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>, <code>&#x27;zh-CN&#x27;</code>); the language of the page when empty.</p>'
+↓labels [ngx.components.UICompVariable-1820090000016]: 
+  comment: '<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p>'
+  value: '{}'
+↓ariaLabel [ngx.components.UICompVariable-1820090000017]: 
+  comment: '<p>The name of the tree for screen readers (default: Tree, in the language of the texts).</p>'
+↓NodeClicked [ngx.components.UICompEvent-1820090000030]: 
+  attrName: NodeClicked
+  comment: 'Fired when a node is clicked (or Enter / Space on it): { id, title, level (1: a root), hasChildren, open (after the click), data }.'
+↓OpenChange [ngx.components.UICompEvent-1820090000031]: 
+  attrName: OpenChange
+  comment: 'Fired when nodes open or close: { openIds (every open id after the change), id (the node opened or closed; null for Expand all, Collapse all or a chosen node shown), open }.'
+↓QueryChange [ngx.components.UICompEvent-1820090000032]: 
+  attrName: QueryChange
+  comment: 'Fired when the search text is typed: { query, count (the nodes found) }.'
+↓TreeHost [ngx.components.UIElement-1820090000040]: 
+  comment: The element the tree is drawn in
+  identifier: treeHost
+  tagName: div
+  ↓AttrClass [ngx.components.UIAttribute-1820090000041]: 
+    attrName: class
+    attrValue: 
+      - xmlizable: 
+        - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
+        - MobileSmartSourceType: plain:c8o-tree-host
+↓Style [ngx.components.UIStyle-1820090000050]: 
+  comment: The look of the tree, set by CSS variables
+  styleContent: 
+    - xmlizable: 
+      - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+      - com.twinsoft.convertigo.beans.common.FormatedContent: 
+        →: |
+          ':host {
+            display: block;
+          }
+          
+          .c8o-tree-host {
+            display: block;
+            width: 100%;
+            min-width: 0;
+          }
+          
+          :host ::ng-deep .c8o-tree {
+            --c8o-tree-accent-color: var(--c8o-tree-accent, var(--ion-color-primary, #3880ff));
+            --c8o-tree-text-color: var(--c8o-tree-text, var(--ion-text-color, #1f2937));
+            --c8o-tree-surface: var(--c8o-tree-background, var(--ion-background-color, #ffffff));
+            --c8o-tree-border-color: var(--c8o-tree-border, color-mix(in srgb, var(--c8o-tree-text-color) 14%, transparent));
+            --c8o-tree-line-color: var(--c8o-tree-line, color-mix(in srgb, var(--c8o-tree-text-color) 26%, transparent));
+            --c8o-tree-muted: color-mix(in srgb, var(--c8o-tree-text-color) 62%, transparent);
+            --c8o-tree-mark-color: var(--c8o-tree-mark, color-mix(in srgb, #ffd43b 58%, transparent));
+            --c8o-tree-node-background-color: var(--c8o-tree-node-background, var(--ion-item-background, var(--c8o-tree-surface)));
+            --c8o-tree-node-border-color: var(--c8o-tree-node-border, color-mix(in srgb, var(--c8o-tree-text-color) 18%, transparent));
+            --c8o-tree-node-text-color: var(--c8o-tree-node-color, var(--c8o-tree-text-color));
+            --c8o-tree-indent: 1.5rem;
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            color: var(--c8o-tree-text-color);
+            background: var(--c8o-tree-surface);
+            border: 1px solid var(--c8o-tree-border-color);
+            border-radius: var(--c8o-tree-radius, 8px);
+            overflow: hidden;
+            font-size: 0.875rem;
+            line-height: 1.3;
+          }
+          
+          :host ::ng-deep .c8o-tree *,
+          :host ::ng-deep .c8o-tree *::before,
+          :host ::ng-deep .c8o-tree *::after {
+            box-sizing: border-box;
+          }
+          
+          :host ::ng-deep .c8o-tree [hidden] {
+            display: none !important;
+          }
+          
+          :host ::ng-deep .c8o-tree__bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 0.75rem;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid var(--c8o-tree-border-color);
+          }
+          
+          :host ::ng-deep .c8o-tree__search {
+            position: relative;
+            flex: 1 1 12rem;
+            min-width: 8rem;
+            max-width: 26rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__search svg {
+            position: absolute;
+            left: 0.6rem;
+            top: 50%;
+            width: 1rem;
+            height: 1rem;
+            transform: translateY(-50%);
+            color: var(--c8o-tree-muted);
+            pointer-events: none;
+          }
+          
+          :host ::ng-deep .c8o-tree__search-input {
+            width: 100%;
+            height: 2.25rem;
+            margin: 0;
+            padding: 0 0.6rem 0 2rem;
+            border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+            border-radius: 6px;
+            background: var(--c8o-tree-surface);
+            color: inherit;
+            font: inherit;
+          }
+          
+          :host ::ng-deep .c8o-tree__search-input:focus-visible {
+            outline: 2px solid var(--c8o-tree-accent-color);
+            outline-offset: 0;
+            border-color: var(--c8o-tree-accent-color);
+          }
+          
+          :host ::ng-deep .c8o-tree__count {
+            font-size: 0.8rem;
+            color: var(--c8o-tree-muted);
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-tree__count:empty {
+            display: none;
+          }
+          
+          :host ::ng-deep .c8o-tree__actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            margin-left: auto;
+          }
+          
+          :host ::ng-deep .c8o-tree__button {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.3rem;
+            height: 2.25rem;
+            margin: 0;
+            padding: 0 0.65rem;
+            border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+            border-radius: 6px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 550;
+            cursor: pointer;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-tree__button:hover {
+            background: color-mix(in srgb, currentColor 8%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-tree__button svg {
+            width: 1rem;
+            height: 1rem;
+            flex: none;
+          }
+          
+          :host ::ng-deep .c8o-tree__button:focus-visible,
+          :host ::ng-deep .c8o-tree__row:focus-visible,
+          :host ::ng-deep .c8o-tree__node:focus-visible {
+            outline: 2px solid var(--c8o-tree-accent-color);
+            outline-offset: -2px;
+          }
+          
+          :host ::ng-deep .c8o-tree__body {
+            position: relative;
+            overflow: auto;
+            overscroll-behavior: contain;
+          }
+          
+          :host ::ng-deep .c8o-tree.is-loading .c8o-tree__body {
+            opacity: 0.55;
+            transition: opacity 0.2s ease;
+          }
+          
+          :host ::ng-deep .c8o-tree__empty {
+            padding: 1.5rem 0.75rem;
+            text-align: center;
+            color: var(--c8o-tree-muted);
+          }
+          
+          :host ::ng-deep .c8o-tree__head,
+          :host ::ng-deep .c8o-tree__row {
+            display: grid;
+            grid-template-columns: var(--c8o-tree-grid, minmax(0, 1fr));
+            align-items: center;
+          }
+          
+          :host ::ng-deep .c8o-tree__head {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            min-height: 2.25rem;
+            background: var(--c8o-tree-surface);
+            border-bottom: 1px solid var(--c8o-tree-border-color);
+            color: var(--c8o-tree-muted);
+            font-size: 0.75rem;
+            font-weight: 650;
+          }
+          
+          :host ::ng-deep .c8o-tree__head-cell {
+            min-width: 0;
+            padding: 0.35rem 0.6rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-tree__row {
+            position: relative;
+            min-height: 40px;
+            background: var(--c8o-tree-own-background, var(--c8o-tree-node-background, transparent));
+            color: var(--c8o-tree-own-color, var(--c8o-tree-node-text-color));
+            font-weight: var(--c8o-tree-own-weight, normal);
+            font-style: var(--c8o-tree-own-style, normal);
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-tree__list-wrap.has-columns .c8o-tree__row {
+            border-bottom: 1px solid color-mix(in srgb, var(--c8o-tree-border-color) 70%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-tree__row.has-border {
+            box-shadow: inset 3px 0 0 var(--c8o-tree-own-border);
+          }
+          
+          :host ::ng-deep .c8o-tree__row:hover {
+            background: color-mix(in srgb, var(--c8o-tree-accent-color) 6%, var(--c8o-tree-own-background, var(--c8o-tree-node-background, var(--c8o-tree-surface))));
+          }
+          
+          :host ::ng-deep .c8o-tree__row.is-selected {
+            background: color-mix(in srgb, var(--c8o-tree-accent-color) 14%, var(--c8o-tree-own-background, var(--c8o-tree-node-background, var(--c8o-tree-surface))));
+            box-shadow: inset 3px 0 0 var(--c8o-tree-accent-color);
+          }
+          
+          :host ::ng-deep .c8o-tree__main {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            align-self: stretch;
+            min-width: 0;
+            padding: 0 0.6rem 0 0.35rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__indent {
+            flex: none;
+            align-self: stretch;
+            width: calc(var(--c8o-tree-level, 0) * var(--c8o-tree-indent));
+            margin-right: -0.4rem;
+            background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(var(--c8o-tree-indent) / 2 - 0.5px), var(--c8o-tree-line-color) calc(var(--c8o-tree-indent) / 2 - 0.5px), var(--c8o-tree-line-color) calc(var(--c8o-tree-indent) / 2 + 0.5px), transparent calc(var(--c8o-tree-indent) / 2 + 0.5px), transparent var(--c8o-tree-indent));
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle,
+          :host ::ng-deep .c8o-tree__toggle-space {
+            flex: none;
+            width: var(--c8o-tree-indent);
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 1.75rem;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: color-mix(in srgb, currentColor 62%, transparent);
+            font: inherit;
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle:hover {
+            background: color-mix(in srgb, currentColor 14%, transparent);
+            color: inherit;
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle svg {
+            width: 1rem;
+            height: 1rem;
+            transition: transform 0.15s ease;
+          }
+          
+          :host ::ng-deep .c8o-tree__row.is-open > .c8o-tree__main > .c8o-tree__toggle svg {
+            transform: rotate(90deg);
+          }
+          
+          :host ::ng-deep .c8o-tree__dot,
+          :host ::ng-deep .c8o-tree__cell-dot {
+            flex: none;
+            display: inline-block;
+            width: 0.625rem;
+            height: 0.625rem;
+            border-radius: 50%;
+            background: var(--c8o-tree-dot-color, currentColor);
+          }
+          
+          :host ::ng-deep .c8o-tree__cell-dot {
+            width: 0.5rem;
+            height: 0.5rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__label {
+            display: flex;
+            flex-direction: column;
+            flex: 0 1 auto;
+            min-width: 0;
+            padding: 0.35rem 0;
+          }
+          
+          :host ::ng-deep .c8o-tree__title {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          
+          :host ::ng-deep .c8o-tree__meta {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: color-mix(in srgb, currentColor 66%, transparent);
+            font-size: 0.78rem;
+            font-weight: normal;
+            font-style: normal;
+          }
+          
+          :host ::ng-deep .c8o-tree__mark {
+            padding: 0;
+            border-radius: 2px;
+            background: var(--c8o-tree-mark-color);
+            color: inherit;
+          }
+          
+          :host ::ng-deep .c8o-tree__badge {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            min-height: 1.3rem;
+            padding: 0 0.45rem;
+            border: 1px solid color-mix(in srgb, var(--c8o-tree-badge-color, currentColor) 38%, transparent);
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--c8o-tree-badge-color, currentColor) 14%, transparent);
+            font-size: 0.72rem;
+            font-weight: 650;
+            font-style: normal;
+            line-height: 1.2;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            align-self: stretch;
+            min-width: 0;
+            padding: 0 0.6rem;
+            overflow: hidden;
+            white-space: nowrap;
+            color: var(--c8o-tree-cell-color, inherit);
+            font-variant-numeric: tabular-nums;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell.has-background {
+            background: var(--c8o-tree-cell-background);
+          }
+          
+          :host ::ng-deep .c8o-tree__cell.is-end,
+          :host ::ng-deep .c8o-tree__head-cell.is-end {
+            justify-content: flex-end;
+            text-align: end;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell.is-center,
+          :host ::ng-deep .c8o-tree__head-cell.is-center {
+            justify-content: center;
+            text-align: center;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell.is-bold {
+            font-weight: 700;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell.is-italic {
+            font-style: italic;
+          }
+          
+          :host ::ng-deep .c8o-tree__cell-text {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          
+          :host ::ng-deep .c8o-tree__prefix,
+          :host ::ng-deep .c8o-tree__suffix {
+            flex: none;
+            font-weight: 650;
+          }
+          
+          :host ::ng-deep .c8o-tree__suffix {
+            margin-left: -0.15rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__pill {
+            display: inline-block;
+            min-width: 0;
+            max-width: 100%;
+            padding: 0.1rem 0.55rem;
+            border: 1px solid color-mix(in srgb, var(--c8o-tree-pill, var(--c8o-tree-muted)) 42%, transparent);
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--c8o-tree-pill, var(--c8o-tree-muted)) 18%, transparent);
+            font-size: 0.8rem;
+            font-weight: 600;
+            line-height: 1.3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          
+          :host ::ng-deep .c8o-tree__sr {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            clip-path: inset(50%);
+            white-space: nowrap;
+            border: 0;
+          }
+          
+          :host ::ng-deep .c8o-tree__canvas {
+            position: relative;
+          }
+          
+          :host ::ng-deep .c8o-tree__canvas.is-vertical {
+            margin: 0 auto;
+          }
+          
+          :host ::ng-deep .c8o-tree__links {
+            position: absolute;
+            left: 0;
+            top: 0;
+            overflow: visible;
+            pointer-events: none;
+          }
+          
+          :host ::ng-deep .c8o-tree__links path {
+            fill: none;
+            stroke: var(--c8o-tree-line-color);
+            stroke-width: 1.5;
+          }
+          
+          :host ::ng-deep .c8o-tree__node {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.2rem;
+            padding: 0.45rem 0.75rem;
+            background: var(--c8o-tree-own-background, var(--c8o-tree-node-background-color));
+            color: var(--c8o-tree-own-color, var(--c8o-tree-node-text-color));
+            border: 1px solid var(--c8o-tree-own-border, var(--c8o-tree-node-border-color));
+            border-radius: var(--c8o-tree-radius, 8px);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+            font-style: var(--c8o-tree-own-style, normal);
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-tree__node:hover {
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+          }
+          
+          :host ::ng-deep .c8o-tree__node.is-selected {
+            border-color: var(--c8o-tree-accent-color);
+            box-shadow: 0 0 0 2px var(--c8o-tree-accent-color);
+          }
+          
+          :host ::ng-deep .c8o-tree__node-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.4rem;
+            min-width: 0;
+          }
+          
+          :host ::ng-deep .c8o-tree__node-head .c8o-tree__dot {
+            margin-top: 0.3rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__node .c8o-tree__title {
+            flex: 1 1 auto;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            font-weight: var(--c8o-tree-own-weight, 600);
+            line-height: 1.25;
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle--node {
+            position: absolute;
+            z-index: 1;
+            width: auto;
+            min-width: 1.5rem;
+            height: 1.5rem;
+            padding: 0 0.3rem;
+            border: 1px solid var(--c8o-tree-line-color);
+            border-radius: 999px;
+            background: var(--c8o-tree-surface);
+            color: var(--c8o-tree-muted);
+            font-size: 0.7rem;
+            font-weight: 700;
+            font-style: normal;
+            font-variant-numeric: tabular-nums;
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle--node:hover {
+            background: color-mix(in srgb, var(--c8o-tree-accent-color) 12%, var(--c8o-tree-surface));
+            color: var(--c8o-tree-text-color);
+          }
+          
+          :host ::ng-deep .c8o-tree__toggle--node svg {
+            width: 0.85rem;
+            height: 0.85rem;
+          }
+          
+          :host ::ng-deep .c8o-tree__canvas.is-horizontal .c8o-tree__toggle--node {
+            top: 50%;
+            right: 0;
+            transform: translate(50%, -50%);
+          }
+          
+          :host ::ng-deep .c8o-tree__canvas.is-vertical .c8o-tree__toggle--node {
+            left: 50%;
+            bottom: 0;
+            transform: translate(-50%, 50%);
+          }
+          
+          :host ::ng-deep .c8o-tree.is-compact .c8o-tree__bar {
+            padding: 0.45rem 0.5rem;
+          }
+          
+          :host ::ng-deep .c8o-tree.is-compact .c8o-tree__search {
+            flex-basis: 100%;
+            max-width: none;
+          }
+          
+          :host ::ng-deep .c8o-tree.is-compact .c8o-tree__actions {
+            margin-left: 0;
+          }
+          
+          :host ::ng-deep .c8o-tree.is-compact .c8o-tree__button-text {
+            display: none;
+          }
+          
+          :host ::ng-deep .c8o-tree.is-compact .c8o-tree__button {
+            width: 2.25rem;
+            padding: 0;
+          }
+          
+          @media (prefers-reduced-motion: reduce) {
+            :host ::ng-deep .c8o-tree__toggle svg,
+            :host ::ng-deep .c8o-tree.is-loading .c8o-tree__body {
+              transition: none;
+            }
+          }
+          '

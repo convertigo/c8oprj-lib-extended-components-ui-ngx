@@ -50,6 +50,7 @@ tplProjectName: mobilebuilder_tpl_8_4_0_ngx
 ↓sortableJS [ngx.components.UISharedRegularComponent-1802000000999]: 🗏 mobileSharedComponents/sortableJS.yaml
 ↓kanbanBoard [ngx.components.UISharedRegularComponent-1802200000999]: 🗏 mobileSharedComponents/kanbanBoard.yaml
 ↓calendar [ngx.components.UISharedRegularComponent-1817060000999]: 🗏 mobileSharedComponents/calendar.yaml
+↓tree [ngx.components.UISharedRegularComponent-1820090000999]: 🗏 mobileSharedComponents/tree.yaml
 ↓agGrid_XlsxDownload [ngx.components.UISharedRegularComponent-1789565499327]: 🗏 mobileSharedComponents/agGrid_XlsxDownload.yaml
 ↓testAgGrid1 [ngx.components.PageComponent-1577112296926]: 🗏 mobilePages/testAgGrid1.yaml
 ↓testAgGridCrud1 [ngx.components.PageComponent-1755611633713]: 🗏 mobilePages/testAgGridCrud1.yaml

@@ -6011,6 +6011,282 @@ Fired when the editor loses focus.
 
 </p></blockquote></details>
 
+<details><summary><b>tree</b> : Shared component showing nodes as a tree, with no third-party library: an indented list (columns of cells after the titles), or a diagram from left to right (a strategy map) or from top to bottom (an org chart), its connectors drawn as elbows</summary><blockquote><p>
+
+
+### ![](https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uisharedcomponent_16x16.png?raw=true "UISharedRegularComponent") tree
+
+Shared component showing nodes as a tree, with no third-party library: an indented list (columns of cells after the titles),
+or a diagram from left to right (a strategy map) or from top to bottom (an org chart), its connectors drawn as elbows.
+Nodes (array or JSON string) { id, parentId, title, meta, color, cells, style, badge, data }: a node without a known parent
+is a root. Each parent opens and closes (its toggle, a click, the keys of a tree); openIds or openLevels say the open ones.
+Its bar: a search field (filter or highlight, accents and case ignored, the matches marked and counted), Expand all and
+Collapse all. Under compactWidth (a phone) a diagram is drawn as the list. Texts drawn as text (never HTML), in en, fr, es,
+it and zh, labels over them. NodeClicked gives the node clicked, OpenChange the open ids, QueryChange the search text.
+Its look follows CSS variables: --c8o-tree-accent, --c8o-tree-line, --c8o-tree-node-background, --c8o-tree-node-border,
+--c8o-tree-node-color, --c8o-tree-radius, --c8o-tree-mark, --c8o-tree-background, --c8o-tree-text, --c8o-tree-border.
+
+<span style="color:DarkGoldenRod">Variables</span>
+
+<table>
+<tr>
+<th>
+name
+</th>
+<th>
+comment
+</th>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;ariaLabel
+</td>
+<td>
+<p>The name of the tree for screen readers (default: Tree, in the language of the texts).</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;clickToggles
+</td>
+<td>
+<p>A click (or Enter, Space) on a node that has children also opens or closes it, besides NodeClicked; its toggle button only opens or closes it.</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;columns
+</td>
+<td>
+<p>The columns of the list after the title (array or JSON string): <code>[{&quot;label&quot;:&quot;Status&quot;,&quot;width&quot;:120,&quot;align&quot;:&quot;start&quot;},{&quot;label&quot;:&quot;Score&quot;,&quot;align&quot;:&quot;end&quot;}]</code>, the cells of each node aligned under them, a header above. width in pixels (optional), align start or end. Diagrams leave them out (they show meta).</p><p><b>Example:</b> 
+
+```
+[]
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;compactWidth
+</td>
+<td>
+<p>Under this width in pixels (a phone), a diagram is drawn as the list and the list shows meta under the titles.</p><p><b>Example:</b> 
+
+```
+480
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;expandButtons
+</td>
+<td>
+<p>Shows the Expand all and Collapse all buttons (OpenChange with every parent id, or none).</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;labels
+</td>
+<td>
+<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;search&quot;:&quot;Search&quot;,&quot;expandAll&quot;:&quot;Expand all&quot;,&quot;collapseAll&quot;:&quot;Collapse all&quot;,&quot;results&quot;:&quot;{n} results&quot;,&quot;result&quot;:&quot;1 result&quot;,&quot;noMatch&quot;:&quot;No match&quot;,&quot;expand&quot;:&quot;Expand&quot;,&quot;collapse&quot;:&quot;Collapse&quot;,&quot;more&quot;:&quot;{n} more&quot;,&quot;empty&quot;:&quot;No items&quot;,&quot;tree&quot;:&quot;Tree&quot;}</code></p><p><b>Example:</b> 
+
+```
+{}
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;loading
+</td>
+<td>
+<p>True while the nodes are read: the tree is dimmed and aria-busy.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;locale
+</td>
+<td>
+<p>The language of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>, <code>&#x27;zh-CN&#x27;</code>); the language of the page when empty.</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;maxHeight
+</td>
+<td>
+<p>The height in pixels the nodes scroll in; 0: no limit.</p><p><b>Example:</b> 
+
+```
+0
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;nodes
+</td>
+<td>
+<p>The nodes (array or JSON string): <code>[{&quot;id&quot;:1,&quot;parentId&quot;:null,&quot;title&quot;:&quot;Company&quot;,&quot;meta&quot;:&quot;12 people&quot;,&quot;color&quot;:&quot;#2b78e4&quot;,&quot;cells&quot;:[{&quot;text&quot;:&quot;Done&quot;,&quot;pill&quot;:&quot;#2d9d4f&quot;}],&quot;style&quot;:{&quot;fontWeight&quot;:&quot;bold&quot;},&quot;badge&quot;:{&quot;text&quot;:&quot;3&quot;,&quot;color&quot;:&quot;#e2442f&quot;},&quot;data&quot;:{}}]</code>. id: a string or a number, compared as strings. parentId: the id of its parent; null, absent, unknown, or a chain of parents that loops: a root. The order of the array is the order among siblings. title: its text. meta: a second line (under the title in a diagram; in the list only under compactWidth). color: the color of its dot (none when empty). cells: one a column, each a text or { text, color, background, bold, italic, pill (a color: the text as a pill), dot (true or a color: a dot before the text), prefix, suffix (short texts in the color of the cell: ▲ ▼ →, a rank) }. style: { background, color, borderColor, fontWeight (bold, normal), fontStyle (italic, normal) } of its row or card. badge: { text, color } after the title. data: anything, given back in NodeClicked. Every text is drawn as text, never as HTML; a color is #hex, rgb(), rgba(), hsl(), hsla(), var(--name) or a color name, anything else is left out.</p><p><b>Example:</b> 
+
+```
+[{"id":1,"title":"Company"},{"id":2,"parentId":1,"title":"Sales"},{"id":3,"parentId":1,"title":"Support"}]
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;nodeWidth
+</td>
+<td>
+<p>The width in pixels of a node of a diagram; 0: 220 horizontal, 180 vertical.</p><p><b>Example:</b> 
+
+```
+0
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;openIds
+</td>
+<td>
+<p>The ids of the open nodes (array, JSON array or ids separated by commas), or null. A new value is adopted by the tree; null: openLevels decides. OpenChange gives the open ids after each change, to give them back here.</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;openLevels
+</td>
+<td>
+<p>The levels shown at first when openIds is null: 1 the roots only, 2 the roots and their children (default)…, 0 every level.</p><p><b>Example:</b> 
+
+```
+2
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;orientation
+</td>
+<td>
+<p>How the nodes are drawn: <code>&#x27;list&#x27;</code> (an indented list, default), <code>&#x27;horizontal&#x27;</code> (a diagram from left to right, each parent centred on its children, as a strategy map) or <code>&#x27;vertical&#x27;</code> (a diagram from top to bottom, an org chart). Under compactWidth a diagram is drawn as the list.</p><p><b>Example:</b> 
+
+```
+&#x27;list&#x27;
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;query
+</td>
+<td>
+<p>The search text. The search field of the tree follows it, and gives the text typed in QueryChange.</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;search
+</td>
+<td>
+<p>The search: <code>&#x27;filter&#x27;</code> (default: only the nodes whose title holds the text, accents and case ignored, and their parents), <code>&#x27;highlight&#x27;</code> (every node stays, the branches holding a match open) or <code>&#x27;off&#x27;</code> (no search field). The matches are marked, their count shown and announced; the branches of the matches are shown open without changing the open ids.</p><p><b>Example:</b> 
+
+```
+&#x27;filter&#x27;
+```
+
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompvariable_16x16.png?raw=true "  alt="UICompVariable" >&nbsp;selectedId
+</td>
+<td>
+<p>The id of the chosen node (marked, aria-selected). When it changes to a node in a closed branch, its parents open (OpenChange, id null) and the node is scrolled into view inside the tree, the focus left where it is.</p>
+</td>
+</tr>
+</table>
+
+
+<span style="color:DarkGoldenRod">Events</span>
+
+<table>
+<tr>
+<th>
+name
+</th>
+<th>
+comment
+</th>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompevent_16x16.png?raw=true "  alt="UICompEvent" >&nbsp;NodeClicked
+</td>
+<td>
+Fired when a node is clicked (or Enter / Space on it): { id, title, level (1: a root), hasChildren, open (after the click), data }.
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompevent_16x16.png?raw=true "  alt="UICompEvent" >&nbsp;OpenChange
+</td>
+<td>
+Fired when nodes open or close: { openIds (every open id after the change), id (the node opened or closed; null for Expand all, Collapse all or a chosen node shown), open }.
+</td>
+</tr>
+<tr>
+<td>
+<img src="https://github.com/convertigo/convertigo/blob/develop/engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uicompevent_16x16.png?raw=true "  alt="UICompEvent" >&nbsp;QueryChange
+</td>
+<td>
+Fired when the search text is typed: { query, count (the nodes found) }.
+</td>
+</tr>
+</table>
+
+</p></blockquote></details>
+
 <details><summary><b>tuiImageEditor</b></summary><blockquote><p>
 
 
