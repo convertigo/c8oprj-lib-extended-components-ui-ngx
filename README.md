@@ -1738,6 +1738,102 @@ true
 
 CardIO SharedComponent
 
+#### colorField
+
+Shared component answering a color: a code #RRGGBB, chosen among colors offered by group (swatches), with the picker of
+the device or typed. The field shows the color and its code; its button shows the colors (a dialog under the field, keyboard:
+arrows between the colors, Escape closes). A code typed is read as #RRGGBB (#abc, aabbcc, any case) when it is entered;
+anything else shows an error and does not change the value. allowCustom false: only the colors offered. readonly and
+disabled show the color and its code, no button. Texts in the language of the page (en, fr, es, it, zh), labels over them.
+ValueChange gives the new value and how it was chosen. Drawn with createElement and textContent, never as HTML.
+Its look follows CSS variables: --c8o-cf-border, --c8o-cf-accent, --c8o-cf-invalid, --c8o-cf-background, --c8o-cf-text,
+--c8o-cf-radius, --c8o-cf-height, --c8o-cf-pop-background.
+
+**variables**
+
+<table>
+<tr>
+<th>name</th><th>comment</th>
+</tr>
+<tr>
+<td>allowCustom</td><td><p>Offers « Other color » (the picker of the device) and the code typed in the field; false: only the colors of swatches can be chosen.</p><p><b>Example:</b> 
+
+```
+true
+```
+
+</p></td>
+</tr>
+<tr>
+<td>ariaLabel</td><td><p>The name of the field for screen readers (its question).</p></td>
+</tr>
+<tr>
+<td>disabled</td><td><p>As readonly, dimmed.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p></td>
+</tr>
+<tr>
+<td>invalid</td><td><p>Marks the field as invalid (a mandatory field left empty): its border and aria-invalid.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p></td>
+</tr>
+<tr>
+<td>labels</td><td><p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;choose&quot;:&quot;Choose a color&quot;,&quot;none&quot;:&quot;No color&quot;,&quot;open&quot;:&quot;Show the colors&quot;,&quot;code&quot;:&quot;Color code&quot;,&quot;colors&quot;:&quot;Colors&quot;,&quot;other&quot;:&quot;Other color&quot;,&quot;clear&quot;:&quot;Clear&quot;,&quot;invalid&quot;:&quot;Expected color code: #RRGGBB (e.g. #2563EB)&quot;}</code></p><p><b>Example:</b> 
+
+```
+{}
+```
+
+</p></td>
+</tr>
+<tr>
+<td>locale</td><td><p>The language of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>); the language of the page when empty.</p></td>
+</tr>
+<tr>
+<td>placeholder</td><td><p>The text of an empty field; « Choose a color » in the language of the page when empty.</p></td>
+</tr>
+<tr>
+<td>readonly</td><td><p>Shows the color and its code, without button: it cannot be changed.</p><p><b>Example:</b> 
+
+```
+false
+```
+
+</p></td>
+</tr>
+<tr>
+<td>swatches</td><td><p>The colors offered, by group (array or JSON string): <code>[{&quot;label&quot;:&quot;Theme colors&quot;,&quot;colors&quot;:[&quot;#2563EB&quot;,{&quot;value&quot;:&quot;#15803D&quot;,&quot;label&quot;:&quot;Success&quot;}]}]</code>, or a plain list of colors (one group without title). A color: a code or { value, label }; its label names it for screen readers.</p><p><b>Example:</b> 
+
+```
+[]
+```
+
+</p></td>
+</tr>
+<tr>
+<td>value</td><td><p>The color: a code #RRGGBB (<code>#abc</code>, <code>aabbcc</code> in any case are read too); empty: no color.</p></td>
+</tr>
+</table>
+
+**events**
+
+<table>
+<tr>
+<th>name</th><th>comment</th>
+</tr>
+<tr>
+<td>ValueChange</td><td>Fired when the color changes (a color offered, the picker of the device, a code typed and entered, Clear): { value (#RRGGBB, "" when cleared), source (swatch, custom, typed or clear) }.</td>
+</tr>
+</table>
+
 #### cyGraph
 
 **variables**

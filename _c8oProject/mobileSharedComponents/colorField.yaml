@@ -1,0 +1,812 @@
+comment: |
+  Shared component answering a color: a code #RRGGBB, chosen among colors offered by group (swatches), with the picker of
+  the device or typed. The field shows the color and its code; its button shows the colors (a dialog under the field, keyboard:
+  arrows between the colors, Escape closes). A code typed is read as #RRGGBB (#abc, aabbcc, any case) when it is entered;
+  anything else shows an error and does not change the value. allowCustom false: only the colors offered. readonly and
+  disabled show the color and its code, no button. Texts in the language of the page (en, fr, es, it, zh), labels over them.
+  ValueChange gives the new value and how it was chosen. Drawn with createElement and textContent, never as HTML.
+  Its look follows CSS variables: --c8o-cf-border, --c8o-cf-accent, --c8o-cf-invalid, --c8o-cf-background, --c8o-cf-text,
+  --c8o-cf-radius, --c8o-cf-height, --c8o-cf-pop-background.
+scriptContent: 
+  - xmlizable: 
+    - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+    - com.twinsoft.convertigo.beans.common.FormatedContent: 
+      →: |
+        '/*Begin_c8o_CompImport*/
+        /*End_c8o_CompImport*/
+        /*Begin_c8o_CompDeclaration*/
+        	// the state of the field: its colors shown or not, a code typed that is not a color (its error shown), what is drawn and
+        	// the listeners of the page while the colors are shown
+        	public cfOpen: boolean = false;
+        	public cfTyped: string = null;
+        	public cfBuilt: any = null;
+        	public cfOutsideListener: any = null;
+        	public cfId: string = "c8o-cf-" + Math.random().toString(36).substring(2, 10);
+        	/*End_c8o_CompDeclaration*/
+        /*Begin_c8o_CompConstructor*/
+        		/*End_c8o_CompConstructor*/
+        /*Begin_c8o_CompInitialization*/
+        		/*End_c8o_CompInitialization*/
+        /*Begin_c8o_CompFinalization*/
+        		this.cfSetOpen(false, false);
+        		this.cfBuilt = null;
+        		/*End_c8o_CompFinalization*/
+        /*Begin_c8o_CompChanges*/
+        		// a value given again by the page wins over a code typed that is not a color
+        		if (changes["value"] != null) {
+        			this.cfTyped = null;
+        		}
+        		this.cfRender();
+        		/*End_c8o_CompChanges*/
+        /*Begin_c8o_CompDoCheck*/
+        		/*End_c8o_CompDoCheck*/
+        /*Begin_c8o_CompAfterContentInit*/
+        		/*End_c8o_CompAfterContentInit*/
+        /*Begin_c8o_CompAfterContentChecked*/
+        		/*End_c8o_CompAfterContentChecked*/
+        /*Begin_c8o_CompAfterViewInit*/
+        		this.cfRender();
+        		/*End_c8o_CompAfterViewInit*/
+        /*Begin_c8o_CompAfterViewChecked*/
+        		/*End_c8o_CompAfterViewChecked*/
+        /*Begin_c8o_CompFunction*/
+        	/** The texts of the field in a language (en, fr, es, it, zh), its labels input over them. */
+        	public cfTexts(): any {
+        		var table: any = {
+        			en: { choose: "Choose a color", none: "No color", open: "Show the colors", code: "Color code", colors: "Colors", other: "Other color", clear: "Clear", invalid: "Expected color code: #RRGGBB (e.g. #2563EB)" },
+        			fr: { choose: "Choisir une couleur", none: "Aucune couleur", open: "Afficher les couleurs", code: "Code couleur", colors: "Couleurs", other: "Autre couleur", clear: "Effacer", invalid: "Code couleur attendu : #RRGGBB (ex. #2563EB)" },
+        			es: { choose: "Elegir un color", none: "Sin color", open: "Mostrar los colores", code: "Código de color", colors: "Colores", other: "Otro color", clear: "Borrar", invalid: "Código de color esperado: #RRGGBB (p. ej. #2563EB)" },
+        			it: { choose: "Scegli un colore", none: "Nessun colore", open: "Mostra i colori", code: "Codice colore", colors: "Colori", other: "Altro colore", clear: "Cancella", invalid: "Codice colore atteso: #RRGGBB (es. #2563EB)" },
+        			zh: { choose: "选择颜色", none: "无颜色", open: "显示颜色", code: "颜色代码", colors: "颜色", other: "其他颜色", clear: "清除", invalid: "应为颜色代码：#RRGGBB（例如 #2563EB）" }
+        		};
+        		var language = this.cfLocale().toLowerCase().split("-")[0];
+        		var texts = Object.assign({}, table.en, table[language] || {});
+        		var given = this.cfParseObject(this.labels);
+        		for (var key in given) {
+        			if (typeof given[key] == "string" && given[key] != "") {
+        				texts[key] = given[key];
+        			}
+        		}
+        		return texts;
+        	}
+        
+        	/** The language of the texts: the locale input, else the language of the page, else of the browser. */
+        	public cfLocale(): string {
+        		var locale = typeof this.locale == "string" ? this.locale.trim() : "";
+        		if (locale == "" && typeof document != "undefined" && document.documentElement != null) {
+        			locale = document.documentElement.lang || "";
+        		}
+        		if (locale == "" && typeof navigator != "undefined") {
+        			locale = navigator.language || "";
+        		}
+        		return locale != "" ? locale : "en";
+        	}
+        
+        	public cfParseObject(value: any): any {
+        		if (value != null && typeof value == "object" && !Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return parsed != null && typeof parsed == "object" && !Array.isArray(parsed) ? parsed : {};
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return {};
+        	}
+        
+        	public cfParseArray(value: any): any[] {
+        		if (Array.isArray(value)) {
+        			return value;
+        		}
+        		if (typeof value == "string" && value.trim() != "") {
+        			try {
+        				var parsed = JSON.parse(value);
+        				return Array.isArray(parsed) ? parsed : [];
+        			}
+        			catch (e) {
+        			}
+        		}
+        		return [];
+        	}
+        
+        	/** True for true or "true": inputs given by a page as texts. */
+        	public cfFlag(value: any): boolean {
+        		return value === true || value === "true";
+        	}
+        
+        	/**
+        	 * The code #RRGGBB of a color: #abc, abc, #aabbcc or aabbcc, in any case, spaces around; "" for an empty value, null for
+        	 * anything else (a name, rgb(), a code with transparency).
+        	 */
+        	public cfNormalize(value: any): string {
+        		if (value == null) {
+        			return "";
+        		}
+        		var text = ("" + value).trim();
+        		if (text == "") {
+        			return "";
+        		}
+        		var match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
+        		if (match == null) {
+        			return null;
+        		}
+        		var hex = match[1];
+        		if (hex.length == 3) {
+        			hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+        		}
+        		return "#" + hex.toUpperCase();
+        	}
+        
+        	/** The value of the field as #RRGGBB, "" when it is empty or not a color. */
+        	public cfValue(): string {
+        		var value = this.cfNormalize(this.value);
+        		return value == null ? "" : value;
+        	}
+        
+        	/**
+        	 * The groups of colors offered: [{ label, colors: [{ value: #RRGGBB, label }] }] from swatches, a list of groups { label,
+        	 * colors } or a plain list of colors (one group without label); a color is a code or { value (or color), label (or name) }.
+        	 * Colors that are not codes, a color twice in a group and groups without colors are left out.
+        	 */
+        	public cfGroups(): any[] {
+        		var groups = this.cfParseArray(this.swatches);
+        		if (groups.length > 0 && !groups.some((group: any) => group != null && typeof group == "object" && group.colors != null)) {
+        			groups = [{ label: "", colors: groups }];
+        		}
+        		var result: any[] = [];
+        		groups.forEach((group: any) => {
+        			if (group == null || typeof group != "object") {
+        				return;
+        			}
+        			var seen: any = {};
+        			var colors: any[] = [];
+        			this.cfParseArray(group.colors).forEach((color: any) => {
+        				var isObject = color != null && typeof color == "object";
+        				var value = this.cfNormalize(isObject ? (color.value != null ? color.value : color.color) : color);
+        				if (value == null || value == "" || seen[value] === true) {
+        					return;
+        				}
+        				seen[value] = true;
+        				var label = isObject ? (color.label != null ? color.label : color.name) : null;
+        				colors.push({ value: value, label: typeof label == "string" ? label.trim() : "" });
+        			});
+        			if (colors.length > 0) {
+        				result.push({ label: typeof group.label == "string" ? group.label.trim() : "", colors: colors });
+        			}
+        		});
+        		return result;
+        	}
+        
+        	public cfHostElement(): any {
+        		return this.cfHost != null && this.cfHost.nativeElement != null ? this.cfHost.nativeElement : null;
+        	}
+        
+        	/** Draws the field: shown (read-only or disabled) or answered, then its state. */
+        	public cfRender(): void {
+        		var host = this.cfHostElement();
+        		if (host == null) {
+        			return;
+        		}
+        		var mode = this.cfFlag(this.readonly) || this.cfFlag(this.disabled) ? "static" : "edit";
+        		if (this.cfBuilt == null || this.cfBuilt.mode != mode || this.cfBuilt.host !== host) {
+        			this.cfSetOpen(false, false);
+        			while (host.firstChild != null) {
+        				host.removeChild(host.firstChild);
+        			}
+        			this.cfBuilt = mode == "static" ? this.cfBuildStatic(host) : this.cfBuildEdit(host);
+        		}
+        		this.cfUpdate();
+        	}
+        
+        	public cfElement(tag: string, className: string, parent: any): any {
+        		var element = document.createElement(tag);
+        		if (className != "") {
+        			element.className = className;
+        		}
+        		if (parent != null) {
+        			parent.appendChild(element);
+        		}
+        		return element;
+        	}
+        
+        	/** A field read-only or disabled: its color and its code, no button. */
+        	public cfBuildStatic(host: any): any {
+        		var root = this.cfElement("div", "c8o-cf is-static", host);
+        		var chip = this.cfElement("span", "c8o-cf__chip", root);
+        		chip.setAttribute("aria-hidden", "true");
+        		var text = this.cfElement("span", "c8o-cf__value", root);
+        		return { mode: "static", host: host, root: root, chip: chip, text: text };
+        	}
+        
+        	/** A field answered: its color (a button that shows the colors), its code typed, its error, its colors. */
+        	public cfBuildEdit(host: any): any {
+        		var root = this.cfElement("div", "c8o-cf", host);
+        		var field = this.cfElement("div", "c8o-cf__field", root);
+        		var swatch = this.cfElement("button", "c8o-cf__swatch", field);
+        		swatch.type = "button";
+        		swatch.setAttribute("aria-haspopup", "dialog");
+        		swatch.setAttribute("aria-controls", this.cfId + "-colors");
+        		var chip = this.cfElement("span", "c8o-cf__chip", swatch);
+        		chip.setAttribute("aria-hidden", "true");
+        		var input = this.cfElement("input", "c8o-cf__code", field);
+        		input.type = "text";
+        		input.setAttribute("autocomplete", "off");
+        		input.setAttribute("spellcheck", "false");
+        		input.setAttribute("autocapitalize", "characters");
+        		input.setAttribute("maxlength", "9");
+        		input.setAttribute("aria-describedby", this.cfId + "-error");
+        		var toggle = this.cfElement("button", "c8o-cf__toggle", field);
+        		toggle.type = "button";
+        		toggle.tabIndex = -1;
+        		toggle.setAttribute("aria-hidden", "true");
+        		var error = this.cfElement("div", "c8o-cf__error", root);
+        		error.id = this.cfId + "-error";
+        		error.setAttribute("aria-live", "polite");
+        		var pop = this.cfElement("div", "c8o-cf__pop", root);
+        		pop.id = this.cfId + "-colors";
+        		pop.setAttribute("role", "dialog");
+        		var groups = this.cfElement("div", "c8o-cf__groups", pop);
+        		var other = this.cfElement("label", "c8o-cf__other", pop);
+        		var otherText = this.cfElement("span", "c8o-cf__other-label", other);
+        		var native = this.cfElement("input", "c8o-cf__native", other);
+        		native.type = "color";
+        		var clear = this.cfElement("button", "c8o-cf__clear", pop);
+        		clear.type = "button";
+        		swatch.addEventListener("click", () => this.cfSetOpen(!this.cfOpen, true));
+        		toggle.addEventListener("click", () => this.cfSetOpen(!this.cfOpen, true));
+        		input.addEventListener("click", () => {
+        			if (input.readOnly) {
+        				this.cfSetOpen(!this.cfOpen, true);
+        			}
+        		});
+        		input.addEventListener("input", () => this.cfOnTyping());
+        		input.addEventListener("change", () => this.cfCommitTyped());
+        		input.addEventListener("keydown", (event: any) => this.cfOnInputKey(event));
+        		native.addEventListener("input", () => this.cfPreview(native.value));
+        		native.addEventListener("change", () => this.cfPick(native.value, "custom", false));
+        		clear.addEventListener("click", () => this.cfPick("", "clear", true));
+        		pop.addEventListener("keydown", (event: any) => this.cfOnPopKey(event));
+        		root.addEventListener("focusout", (event: any) => {
+        			var next = event.relatedTarget;
+        			if (this.cfOpen && next != null && !root.contains(next)) {
+        				this.cfSetOpen(false, false);
+        			}
+        		});
+        		return { mode: "edit", host: host, root: root, swatch: swatch, chip: chip, input: input, toggle: toggle, error: error, pop: pop, groups: groups, other: other, otherText: otherText, native: native, clear: clear, groupsKey: null, shown: null };
+        	}
+        
+        	/** The state of what is drawn: the color, the code, the texts, the colors shown and the one chosen. */
+        	public cfUpdate(): void {
+        		var built = this.cfBuilt;
+        		if (built == null) {
+        			return;
+        		}
+        		var texts = this.cfTexts();
+        		var value = this.cfValue();
+        		var label = typeof this.ariaLabel == "string" ? this.ariaLabel.trim() : "";
+        		built.chip.style.background = value != "" ? value : "";
+        		built.chip.classList.toggle("is-empty", value == "");
+        		built.root.classList.toggle("is-invalid", this.cfFlag(this.invalid));
+        		if (built.mode == "static") {
+        			built.root.classList.toggle("is-disabled", this.cfFlag(this.disabled));
+        			built.text.textContent = value != "" ? value : texts.none;
+        			built.text.classList.toggle("is-empty", value == "");
+        			if (label != "") {
+        				built.root.setAttribute("aria-label", label + ": " + built.text.textContent);
+        				built.root.setAttribute("role", "group");
+        			}
+        			else {
+        				built.root.removeAttribute("aria-label");
+        				built.root.removeAttribute("role");
+        			}
+        			return;
+        		}
+        		var allowCustom = !(this.allowCustom === false || this.allowCustom === "false");
+        		var input = built.input;
+        		// the code shown: kept while it is typed (a code not yet a color, or the field focused on the value it shows)
+        		if (this.cfTyped == null && (input !== document.activeElement || built.shown !== value)) {
+        			input.value = value;
+        		}
+        		built.shown = value;
+        		input.readOnly = !allowCustom;
+        		input.placeholder = typeof this.placeholder == "string" && this.placeholder.trim() != "" ? this.placeholder : texts.choose;
+        		input.setAttribute("aria-label", label != "" ? label : texts.code);
+        		input.setAttribute("aria-invalid", this.cfTyped != null || this.cfFlag(this.invalid) ? "true" : "false");
+        		built.root.classList.toggle("is-typed-invalid", this.cfTyped != null);
+        		built.root.classList.toggle("is-open", this.cfOpen);
+        		built.root.classList.toggle("is-fixed", !allowCustom);
+        		built.error.textContent = this.cfTyped != null ? texts.invalid : "";
+        		built.error.hidden = this.cfTyped == null;
+        		built.swatch.setAttribute("aria-expanded", this.cfOpen ? "true" : "false");
+        		built.swatch.setAttribute("aria-label", texts.open);
+        		built.swatch.title = value != "" ? value : texts.open;
+        		built.pop.hidden = !this.cfOpen;
+        		built.pop.setAttribute("aria-label", label != "" ? label : texts.colors);
+        		var groups = this.cfGroups();
+        		var key = JSON.stringify(groups);
+        		if (built.groupsKey !== key) {
+        			built.groupsKey = key;
+        			this.cfDrawGroups(built.groups, groups);
+        		}
+        		Array.prototype.forEach.call(built.groups.querySelectorAll(".c8o-cf__option"), (option: any) => {
+        			var active = option.getAttribute("data-color") == value;
+        			option.classList.toggle("is-active", active);
+        			option.setAttribute("aria-pressed", active ? "true" : "false");
+        		});
+        		built.other.hidden = !allowCustom;
+        		built.otherText.textContent = texts.other;
+        		// the native picker opens one step away from the color shown: the browser sends nothing for the color it already holds
+        		built.native.value = value != "" ? value.toLowerCase() : "#000001";
+        		built.native.setAttribute("aria-label", texts.other);
+        		built.clear.textContent = texts.clear;
+        		built.clear.hidden = value == "";
+        	}
+        
+        	/** The groups of colors: a title, then a button for each color (its name and its code for screen readers). */
+        	public cfDrawGroups(container: any, groups: any[]): void {
+        		while (container.firstChild != null) {
+        			container.removeChild(container.firstChild);
+        		}
+        		groups.forEach((group: any) => {
+        			var block = this.cfElement("div", "c8o-cf__group", container);
+        			var list = this.cfElement("div", "c8o-cf__swatches", null);
+        			list.setAttribute("role", "group");
+        			if (group.label != "") {
+        				var title = this.cfElement("div", "c8o-cf__group-label", block);
+        				title.textContent = group.label;
+        				list.setAttribute("aria-label", group.label);
+        			}
+        			block.appendChild(list);
+        			group.colors.forEach((color: any) => {
+        				var option = this.cfElement("button", "c8o-cf__option", list);
+        				option.type = "button";
+        				option.setAttribute("data-color", color.value);
+        				option.style.background = color.value;
+        				var name = color.label != "" ? color.label + " " + color.value : color.value;
+        				option.setAttribute("aria-label", name);
+        				option.title = name;
+        				option.addEventListener("click", () => this.cfPick(color.value, "swatch", true));
+        			});
+        		});
+        	}
+        
+        	/** Shows or hides the colors; shown with the keyboard on the color chosen (else the first one). */
+        	public cfSetOpen(open: boolean, focus: boolean): void {
+        		if (this.cfOpen == open) {
+        			return;
+        		}
+        		this.cfOpen = open;
+        		if (open && this.cfOutsideListener == null && typeof document != "undefined") {
+        			this.cfOutsideListener = (event: any) => {
+        				var root = this.cfBuilt != null ? this.cfBuilt.root : null;
+        				if (root != null && event.target != null && !root.contains(event.target)) {
+        					this.cfSetOpen(false, false);
+        				}
+        			};
+        			document.addEventListener("mousedown", this.cfOutsideListener, true);
+        			document.addEventListener("touchstart", this.cfOutsideListener, true);
+        		}
+        		if (!open && this.cfOutsideListener != null) {
+        			document.removeEventListener("mousedown", this.cfOutsideListener, true);
+        			document.removeEventListener("touchstart", this.cfOutsideListener, true);
+        			this.cfOutsideListener = null;
+        		}
+        		this.cfUpdate();
+        		if (open && focus && this.cfBuilt != null && this.cfBuilt.pop != null) {
+        			var options = this.cfOptions();
+        			var target = options.filter((option: any) => option.classList.contains("is-active"))[0] || options[0];
+        			if (target == null && !this.cfBuilt.other.hidden) {
+        				target = this.cfBuilt.native;
+        			}
+        			if (target != null) {
+        				target.focus();
+        			}
+        		}
+        	}
+        
+        	public cfOptions(): any[] {
+        		return this.cfBuilt != null && this.cfBuilt.groups != null ? Array.prototype.slice.call(this.cfBuilt.groups.querySelectorAll(".c8o-cf__option")) : [];
+        	}
+        
+        	/** A color chosen (a swatch, the native picker, Clear): the value of the field, ValueChange when it changes. */
+        	public cfPick(value: any, source: string, close: boolean): void {
+        		var code = this.cfNormalize(value);
+        		if (code == null) {
+        			return;
+        		}
+        		this.cfTyped = null;
+        		var changed = code != this.cfValue();
+        		this.value = code;
+        		if (close) {
+        			this.cfSetOpen(false, false);
+        		}
+        		this.cfUpdate();
+        		if (close && this.cfBuilt != null) {
+        			(source == "clear" ? this.cfBuilt.input : this.cfBuilt.swatch).focus();
+        		}
+        		if (changed) {
+        			this.ValueChange.emit({ value: code, source: source });
+        		}
+        	}
+        
+        	/** The native picker moved: its color shown in the field until it is chosen (change). */
+        	public cfPreview(value: any): void {
+        		var code = this.cfNormalize(value);
+        		if (code != null && code != "" && this.cfBuilt != null && this.cfBuilt.chip != null) {
+        			this.cfBuilt.chip.style.background = code;
+        			this.cfBuilt.chip.classList.remove("is-empty");
+        		}
+        	}
+        
+        	/** A code being typed: its error goes as soon as it is a color or empty (the value changes when it is entered). */
+        	public cfOnTyping(): void {
+        		if (this.cfTyped != null && this.cfBuilt != null && this.cfNormalize(this.cfBuilt.input.value) != null) {
+        			this.cfTyped = null;
+        			this.cfUpdate();
+        		}
+        	}
+        
+        	/** A code entered (Enter, or the field left): a color becomes the value as #RRGGBB, anything else shows the error. */
+        	public cfCommitTyped(): void {
+        		if (this.cfBuilt == null || this.cfBuilt.input == null || this.cfBuilt.input.readOnly) {
+        			return;
+        		}
+        		var text = this.cfBuilt.input.value;
+        		var code = this.cfNormalize(text);
+        		if (code == null) {
+        			this.cfTyped = text;
+        			this.cfUpdate();
+        			return;
+        		}
+        		this.cfTyped = null;
+        		this.cfBuilt.input.value = code;
+        		this.cfPick(code, "typed", false);
+        	}
+        
+        	public cfOnInputKey(event: any): void {
+        		if (event.key == "Enter") {
+        			event.preventDefault();
+        			this.cfCommitTyped();
+        		}
+        		else if (event.key == "ArrowDown" && !this.cfOpen) {
+        			event.preventDefault();
+        			this.cfSetOpen(true, true);
+        		}
+        		else if (event.key == "Escape" && this.cfOpen) {
+        			event.preventDefault();
+        			this.cfSetOpen(false, false);
+        		}
+        	}
+        
+        	/** In the colors: the arrows move between the colors, Home and End to the first and the last, Escape closes them. */
+        	public cfOnPopKey(event: any): void {
+        		if (event.key == "Escape") {
+        			event.preventDefault();
+        			event.stopPropagation();
+        			this.cfSetOpen(false, false);
+        			if (this.cfBuilt != null) {
+        				this.cfBuilt.swatch.focus();
+        			}
+        			return;
+        		}
+        		var options = this.cfOptions();
+        		var index = options.indexOf(event.target);
+        		if (index < 0) {
+        			return;
+        		}
+        		var next = -1;
+        		if (event.key == "ArrowRight" || event.key == "ArrowDown") {
+        			next = Math.min(options.length - 1, index + 1);
+        		}
+        		else if (event.key == "ArrowLeft" || event.key == "ArrowUp") {
+        			next = Math.max(0, index - 1);
+        		}
+        		else if (event.key == "Home") {
+        			next = 0;
+        		}
+        		else if (event.key == "End") {
+        			next = options.length - 1;
+        		}
+        		if (next >= 0) {
+        			event.preventDefault();
+        			options[next].focus();
+        		}
+        	}
+        	/*End_c8o_CompFunction*/
+        '
+↓value [ngx.components.UICompVariable-1822210000001]: 
+  comment: '<p>The color: a code #RRGGBB (<code>#abc</code>, <code>aabbcc</code> in any case are read too); empty: no color.</p>'
+↓swatches [ngx.components.UICompVariable-1822210000002]: 
+  comment: '<p>The colors offered, by group (array or JSON string): <code>[{&quot;label&quot;:&quot;Theme colors&quot;,&quot;colors&quot;:[&quot;#2563EB&quot;,{&quot;value&quot;:&quot;#15803D&quot;,&quot;label&quot;:&quot;Success&quot;}]}]</code>, or a plain list of colors (one group without title). A color: a code or { value, label }; its label names it for screen readers.</p>'
+  value: '[]'
+↓allowCustom [ngx.components.UICompVariable-1822210000003]: 
+  comment: '<p>Offers « Other color » (the picker of the device) and the code typed in the field; false: only the colors of swatches can be chosen.</p>'
+  value: true
+↓readonly [ngx.components.UICompVariable-1822210000004]: 
+  comment: '<p>Shows the color and its code, without button: it cannot be changed.</p>'
+  value: false
+↓disabled [ngx.components.UICompVariable-1822210000005]: 
+  comment: '<p>As readonly, dimmed.</p>'
+  value: false
+↓invalid [ngx.components.UICompVariable-1822210000006]: 
+  comment: '<p>Marks the field as invalid (a mandatory field left empty): its border and aria-invalid.</p>'
+  value: false
+↓placeholder [ngx.components.UICompVariable-1822210000007]: 
+  comment: '<p>The text of an empty field; « Choose a color » in the language of the page when empty.</p>'
+↓ariaLabel [ngx.components.UICompVariable-1822210000008]: 
+  comment: '<p>The name of the field for screen readers (its question).</p>'
+↓locale [ngx.components.UICompVariable-1822210000009]: 
+  comment: '<p>The language of the texts (BCP 47: <code>&#x27;fr&#x27;</code>, <code>&#x27;en-GB&#x27;</code>); the language of the page when empty.</p>'
+↓labels [ngx.components.UICompVariable-1822210000010]: 
+  comment: '<p>Texts over the built-in ones (en, fr, es, it, zh): <code>{&quot;choose&quot;:&quot;Choose a color&quot;,&quot;none&quot;:&quot;No color&quot;,&quot;open&quot;:&quot;Show the colors&quot;,&quot;code&quot;:&quot;Color code&quot;,&quot;colors&quot;:&quot;Colors&quot;,&quot;other&quot;:&quot;Other color&quot;,&quot;clear&quot;:&quot;Clear&quot;,&quot;invalid&quot;:&quot;Expected color code: #RRGGBB (e.g. #2563EB)&quot;}</code></p>'
+  value: '{}'
+↓ValueChange [ngx.components.UICompEvent-1822210000030]: 
+  attrName: ValueChange
+  comment: 'Fired when the color changes (a color offered, the picker of the device, a code typed and entered, Clear): { value (#RRGGBB, "" when cleared), source (swatch, custom, typed or clear) }.'
+↓ColorFieldHost [ngx.components.UIElement-1822210000040]: 
+  comment: The element the field is drawn in
+  identifier: cfHost
+  tagName: div
+  ↓AttrClass [ngx.components.UIAttribute-1822210000041]: 
+    attrName: class
+    attrValue: 
+      - xmlizable: 
+        - ↑classname: com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType
+        - MobileSmartSourceType: plain:c8o-cf-host
+↓Style [ngx.components.UIStyle-1822210000050]: 
+  comment: The look of the field, set by CSS variables
+  styleContent: 
+    - xmlizable: 
+      - ↑classname: com.twinsoft.convertigo.beans.common.FormatedContent
+      - com.twinsoft.convertigo.beans.common.FormatedContent: 
+        →: |
+          ':host {
+            display: block;
+          }
+          
+          .c8o-cf-host {
+            display: block;
+            width: 100%;
+            min-width: 0;
+          }
+          
+          :host ::ng-deep .c8o-cf {
+            --c8o-cf-border-color: var(--c8o-cf-border, color-mix(in srgb, var(--ion-text-color, #1f2937) 24%, transparent));
+            --c8o-cf-accent-color: var(--c8o-cf-accent, var(--ion-color-primary, #3880ff));
+            --c8o-cf-invalid-color: var(--c8o-cf-invalid, var(--ion-color-danger, #c5000f));
+            --c8o-cf-surface: var(--c8o-cf-background, var(--ion-background-color, #ffffff));
+            --c8o-cf-text-color: var(--c8o-cf-text, var(--ion-text-color, #1f2937));
+            --c8o-cf-muted: color-mix(in srgb, var(--c8o-cf-text-color) 58%, transparent);
+            --c8o-cf-checker: repeating-conic-gradient(color-mix(in srgb, var(--c8o-cf-text-color) 14%, transparent) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            color: var(--c8o-cf-text-color);
+            font-size: 0.9375rem;
+            line-height: 1.3;
+          }
+          
+          :host ::ng-deep .c8o-cf *,
+          :host ::ng-deep .c8o-cf *::before,
+          :host ::ng-deep .c8o-cf *::after {
+            box-sizing: border-box;
+          }
+          
+          :host ::ng-deep .c8o-cf__field {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: var(--c8o-cf-height, 40px);
+            padding: 0 0.25rem 0 0.375rem;
+            border: 1px solid var(--c8o-cf-border-color);
+            border-radius: var(--c8o-cf-radius, 8px);
+            background: var(--c8o-cf-surface);
+          }
+          
+          :host ::ng-deep .c8o-cf__field:focus-within {
+            border-color: var(--c8o-cf-accent-color);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--c8o-cf-accent-color) 22%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-cf.is-invalid .c8o-cf__field,
+          :host ::ng-deep .c8o-cf.is-typed-invalid .c8o-cf__field {
+            border-color: var(--c8o-cf-invalid-color);
+          }
+          
+          :host ::ng-deep .c8o-cf__swatch,
+          :host ::ng-deep .c8o-cf__toggle {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font: inherit;
+          }
+          
+          :host ::ng-deep .c8o-cf__swatch {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+          }
+          
+          :host ::ng-deep .c8o-cf__swatch:focus-visible,
+          :host ::ng-deep .c8o-cf__option:focus-visible,
+          :host ::ng-deep .c8o-cf__clear:focus-visible,
+          :host ::ng-deep .c8o-cf__native:focus-visible {
+            outline: 2px solid var(--c8o-cf-accent-color);
+            outline-offset: 2px;
+          }
+          
+          :host ::ng-deep .c8o-cf__chip {
+            display: inline-block;
+            flex: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid color-mix(in srgb, var(--c8o-cf-text-color) 18%, transparent);
+          }
+          
+          :host ::ng-deep .c8o-cf__chip.is-empty {
+            background: var(--c8o-cf-checker);
+          }
+          
+          :host ::ng-deep .c8o-cf__code {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 100%;
+            min-height: calc(var(--c8o-cf-height, 40px) - 2px);
+            margin: 0;
+            padding: 0;
+            border: 0;
+            outline: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            letter-spacing: 0.02em;
+          }
+          
+          :host ::ng-deep .c8o-cf__code::placeholder {
+            color: var(--c8o-cf-muted);
+            font-family: var(--ion-font-family, inherit);
+            letter-spacing: normal;
+          }
+          
+          :host ::ng-deep .c8o-cf.is-fixed .c8o-cf__code {
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cf__toggle {
+            width: 28px;
+            height: 28px;
+            color: var(--c8o-cf-muted);
+          }
+          
+          :host ::ng-deep .c8o-cf__toggle::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-right: 2px solid currentColor;
+            border-bottom: 2px solid currentColor;
+            transform: translateY(-2px) rotate(45deg);
+            transition: transform 0.15s ease;
+          }
+          
+          :host ::ng-deep .c8o-cf.is-open .c8o-cf__toggle::before {
+            transform: translateY(2px) rotate(-135deg);
+          }
+          
+          :host ::ng-deep .c8o-cf__error {
+            margin-top: 0.35rem;
+            color: var(--c8o-cf-invalid-color);
+            font-size: 0.8125rem;
+          }
+          
+          :host ::ng-deep .c8o-cf__error[hidden],
+          :host ::ng-deep .c8o-cf__pop[hidden],
+          :host ::ng-deep .c8o-cf__other[hidden],
+          :host ::ng-deep .c8o-cf__clear[hidden] {
+            display: none;
+          }
+          
+          :host ::ng-deep .c8o-cf__pop {
+            margin-top: 0.375rem;
+            padding: 0.75rem;
+            border: 1px solid var(--c8o-cf-border-color);
+            border-radius: var(--c8o-cf-radius, 8px);
+            background: var(--c8o-cf-pop-background, var(--c8o-cf-surface));
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+          }
+          
+          :host ::ng-deep .c8o-cf__group + .c8o-cf__group,
+          :host ::ng-deep .c8o-cf__groups:not(:empty) + .c8o-cf__other {
+            margin-top: 0.75rem;
+          }
+          
+          :host ::ng-deep .c8o-cf__group-label,
+          :host ::ng-deep .c8o-cf__other-label {
+            display: block;
+            margin-bottom: 0.4rem;
+            color: var(--c8o-cf-muted);
+            font-size: 0.8125rem;
+          }
+          
+          :host ::ng-deep .c8o-cf__swatches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+          }
+          
+          :host ::ng-deep .c8o-cf__option {
+            width: 28px;
+            height: 28px;
+            margin: 0;
+            padding: 0;
+            border: 1px solid color-mix(in srgb, var(--c8o-cf-text-color) 18%, transparent);
+            border-radius: 50%;
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cf__option.is-active {
+            outline: 2px solid var(--c8o-cf-text-color);
+            outline-offset: 2px;
+          }
+          
+          :host ::ng-deep .c8o-cf__other {
+            display: block;
+          }
+          
+          :host ::ng-deep .c8o-cf__native {
+            display: block;
+            width: 44px;
+            height: 32px;
+            margin: 0;
+            padding: 2px;
+            border: 1px solid var(--c8o-cf-border-color);
+            border-radius: 6px;
+            background: var(--c8o-cf-surface);
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cf__clear {
+            display: inline-block;
+            margin: 0.75rem 0 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: var(--c8o-cf-accent-color);
+            font: inherit;
+            font-size: 0.875rem;
+            cursor: pointer;
+          }
+          
+          :host ::ng-deep .c8o-cf.is-static {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: var(--c8o-cf-height, 40px);
+          }
+          
+          :host ::ng-deep .c8o-cf.is-static.is-disabled {
+            opacity: 0.6;
+          }
+          
+          :host ::ng-deep .c8o-cf__value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            letter-spacing: 0.02em;
+          }
+          
+          :host ::ng-deep .c8o-cf__value.is-empty {
+            color: var(--c8o-cf-muted);
+            font-family: inherit;
+            letter-spacing: normal;
+          }
+          '
