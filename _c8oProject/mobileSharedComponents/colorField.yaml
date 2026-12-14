@@ -1,7 +1,9 @@
 comment: |
   Shared component answering a color: a code #RRGGBB, chosen among colors offered by group (swatches), with the picker of
-  the device or typed. The field shows the color and its code; its button shows the colors (a dialog under the field, keyboard:
-  arrows between the colors, Escape closes). A code typed is read as #RRGGBB (#abc, aabbcc, any case) when it is entered;
+  the device or typed. The field shows the color and its code; its button shows the colors (a dialog over the page, under the
+  field or above it when there is no room below, inside the window: it never moves the elements around it; keyboard: arrows
+  between the colors, Escape closes). A color of the picker of the device is kept however the picker is left (a click
+  outside included). A code typed is read as #RRGGBB (#abc, aabbcc, any case) when it is entered;
   anything else shows an error and does not change the value. allowCustom false: only the colors offered. readonly and
   disabled show the color and its code, no button. Texts in the language of the page (en, fr, es, it, zh), labels over them.
   ValueChange gives the new value and how it was chosen. Drawn with createElement and textContent, never as HTML.
@@ -21,6 +23,10 @@ scriptContent:
         	public cfTyped: string = null;
         	public cfBuilt: any = null;
         	public cfOutsideListener: any = null;
+        	// a color shown by the picker of the device and not yet given by its change event, and the frame that keeps the colors
+        	// on their field while they are shown
+        	public cfNativePending: string = null;
+        	public cfFrame: any = null;
         	public cfId: string = "c8o-cf-" + Math.random().toString(36).substring(2, 10);
         	/*End_c8o_CompDeclaration*/
         /*Begin_c8o_CompConstructor*/
@@ -28,6 +34,7 @@ scriptContent:
         /*Begin_c8o_CompInitialization*/
         		/*End_c8o_CompInitialization*/
         /*Begin_c8o_CompFinalization*/
+        		this.cfNativePending = null;
         		this.cfSetOpen(false, false);
         		this.cfBuilt = null;
         		/*End_c8o_CompFinalization*/
@@ -192,6 +199,7 @@ scriptContent:
         		}
         		var mode = this.cfFlag(this.readonly) || this.cfFlag(this.disabled) ? "static" : "edit";
         		if (this.cfBuilt == null || this.cfBuilt.mode != mode || this.cfBuilt.host !== host) {
+        			this.cfNativePending = null;
         			this.cfSetOpen(false, false);
         			while (host.firstChild != null) {
         				host.removeChild(host.firstChild);
@@ -267,6 +275,7 @@ scriptContent:
         		input.addEventListener("keydown", (event: any) => this.cfOnInputKey(event));
         		native.addEventListener("input", () => this.cfPreview(native.value));
         		native.addEventListener("change", () => this.cfPick(native.value, "custom", false));
+        		native.addEventListener("blur", () => this.cfCommitNative());
         		clear.addEventListener("click", () => this.cfPick("", "clear", true));
         		pop.addEventListener("keydown", (event: any) => this.cfOnPopKey(event));
         		root.addEventListener("focusout", (event: any) => {
@@ -275,7 +284,7 @@ scriptContent:
         				this.cfSetOpen(false, false);
         			}
         		});
-        		return { mode: "edit", host: host, root: root, swatch: swatch, chip: chip, input: input, toggle: toggle, error: error, pop: pop, groups: groups, other: other, otherText: otherText, native: native, clear: clear, groupsKey: null, shown: null };
+        		return { mode: "edit", host: host, root: root, field: field, swatch: swatch, chip: chip, input: input, toggle: toggle, error: error, pop: pop, groups: groups, other: other, otherText: otherText, native: native, clear: clear, groupsKey: null, shown: null };
         	}
         
         	/** The state of what is drawn: the color, the code, the texts, the colors shown and the one chosen. */
@@ -305,6 +314,11 @@ scriptContent:
         			return;
         		}
         		var allowCustom = !(this.allowCustom === false || this.allowCustom === "false");
+        		if (this.cfNativePending != null) {
+        			// the color of the picker of the device, not yet given by its change event
+        			built.chip.style.background = this.cfNativePending;
+        			built.chip.classList.remove("is-empty");
+        		}
         		var input = built.input;
         		// the code shown: kept while it is typed (a code not yet a color, or the field focused on the value it shows)
         		if (this.cfTyped == null && (input !== document.activeElement || built.shown !== value)) {
@@ -338,11 +352,110 @@ scriptContent:
         		});
         		built.other.hidden = !allowCustom;
         		built.otherText.textContent = texts.other;
-        		// the native picker opens one step away from the color shown: the browser sends nothing for the color it already holds
-        		built.native.value = value != "" ? value.toLowerCase() : "#000001";
+        		// the native picker opens one step away from the color shown: the browser sends nothing for the color it already holds;
+        		// a color it shows and has not given yet stays in it
+        		if (this.cfNativePending == null) {
+        			built.native.value = value != "" ? value.toLowerCase() : "#000001";
+        		}
         		built.native.setAttribute("aria-label", texts.other);
         		built.clear.textContent = texts.clear;
         		built.clear.hidden = value == "";
+        		if (this.cfOpen) {
+        			this.cfPlace();
+        		}
+        	}
+        
+        	/** The area of the window the colors are shown in: the visible part of the page (without the keyboard of a phone). */
+        	public cfViewport(): any {
+        		var view: any = typeof window != "undefined" ? window.visualViewport : null;
+        		if (view != null && view.width > 0 && view.height > 0) {
+        			return { left: view.offsetLeft || 0, top: view.offsetTop || 0, width: view.width, height: view.height };
+        		}
+        		var root = document.documentElement;
+        		var width = (typeof window != "undefined" ? window.innerWidth : 0) || (root != null ? root.clientWidth : 0);
+        		var height = (typeof window != "undefined" ? window.innerHeight : 0) || (root != null ? root.clientHeight : 0);
+        		return { left: 0, top: 0, width: width, height: height };
+        	}
+        
+        	/**
+        	 * The colors over the page (position fixed): under their field, or above it when they fit there and not below, as wide as
+        	 * the field (260 px at least), inside the window with a margin of 8 px; too tall for both sides, they scroll on the larger
+        	 * one. An ancestor that moves fixed elements (a transform) is measured and made up for.
+        	 */
+        	public cfPlace(): void {
+        		var built = this.cfBuilt;
+        		if (built == null || built.pop == null || built.field == null || !this.cfOpen) {
+        			return;
+        		}
+        		var pop = built.pop;
+        		var field = built.field.getBoundingClientRect();
+        		var view = this.cfViewport();
+        		var margin = 8;
+        		var gap = 6;
+        		var width = Math.max(0, Math.min(Math.max(field.width, 260), view.width - 2 * margin));
+        		var left = Math.max(view.left + margin, Math.min(field.left, view.left + view.width - margin - width));
+        		pop.style.position = "fixed";
+        		pop.style.width = width + "px";
+        		pop.style.maxHeight = "";
+        		pop.style.left = left + "px";
+        		pop.style.top = "0px";
+        		var height = pop.offsetHeight;
+        		var below = view.top + view.height - margin - gap - field.bottom;
+        		var above = field.top - gap - margin - view.top;
+        		var top: number = 0;
+        		var room: number = 0;
+        		if (height <= below || (height > above && below >= above)) {
+        			top = field.bottom + gap;
+        			room = below;
+        			built.root.classList.remove("is-above");
+        		}
+        		else {
+        			room = above;
+        			top = field.top - gap - Math.min(height, Math.max(0, above));
+        			built.root.classList.add("is-above");
+        		}
+        		if (height > room) {
+        			pop.style.maxHeight = Math.max(0, room) + "px";
+        		}
+        		pop.style.top = top + "px";
+        		var drawn = pop.getBoundingClientRect();
+        		if (Math.abs(drawn.left - left) > 0.5 || Math.abs(drawn.top - top) > 0.5) {
+        			pop.style.left = (2 * left - drawn.left) + "px";
+        			pop.style.top = (2 * top - drawn.top) + "px";
+        		}
+        		built.placed = [field.left, field.top, field.width, field.bottom, view.left, view.top, view.width, view.height].join(",");
+        	}
+        
+        	/**
+        	 * While the colors are shown, each frame checks that their field has not moved (the page scrolled, the window resized, the
+        	 * keyboard of a phone) and places them again if it has. Runs out of the zone of Angular: a frame draws nothing else.
+        	 */
+        	public cfFollow(): void {
+        		if (this.cfFrame != null || !this.cfOpen || typeof window == "undefined" || typeof window.requestAnimationFrame != "function") {
+        			return;
+        		}
+        		var schedule = () => {
+        			this.cfFrame = window.requestAnimationFrame(() => {
+        				this.cfFrame = null;
+        				var built = this.cfBuilt;
+        				if (!this.cfOpen || built == null || built.field == null) {
+        					return;
+        				}
+        				var field = built.field.getBoundingClientRect();
+        				var view = this.cfViewport();
+        				if ([field.left, field.top, field.width, field.bottom, view.left, view.top, view.width, view.height].join(",") !== built.placed) {
+        					this.cfPlace();
+        				}
+        				this.cfFollow();
+        			});
+        		};
+        		var zone: any = (window as any).Zone;
+        		if (zone != null && zone.root != null && typeof zone.root.run == "function") {
+        			zone.root.run(schedule);
+        		}
+        		else {
+        			schedule();
+        		}
         	}
         
         	/** The groups of colors: a title, then a button for each color (its name and its code for screen readers). */
@@ -379,6 +492,15 @@ scriptContent:
         			return;
         		}
         		this.cfOpen = open;
+        		if (open) {
+        			this.cfNativePending = null;
+        		}
+        		if (!open && this.cfFrame != null) {
+        			if (typeof window != "undefined" && typeof window.cancelAnimationFrame == "function") {
+        				window.cancelAnimationFrame(this.cfFrame);
+        			}
+        			this.cfFrame = null;
+        		}
         		if (open && this.cfOutsideListener == null && typeof document != "undefined") {
         			this.cfOutsideListener = (event: any) => {
         				var root = this.cfBuilt != null ? this.cfBuilt.root : null;
@@ -394,7 +516,16 @@ scriptContent:
         			document.removeEventListener("touchstart", this.cfOutsideListener, true);
         			this.cfOutsideListener = null;
         		}
-        		this.cfUpdate();
+        		// closed (a click outside, Escape, the keyboard leaving them): the color shown by the picker of the device is chosen
+        		if (!open && this.cfNativePending != null) {
+        			this.cfCommitNative();
+        		}
+        		else {
+        			this.cfUpdate();
+        		}
+        		if (open) {
+        			this.cfFollow();
+        		}
         		if (open && focus && this.cfBuilt != null && this.cfBuilt.pop != null) {
         			var options = this.cfOptions();
         			var target = options.filter((option: any) => option.classList.contains("is-active"))[0] || options[0];
@@ -418,6 +549,7 @@ scriptContent:
         			return;
         		}
         		this.cfTyped = null;
+        		this.cfNativePending = null;
         		var changed = code != this.cfValue();
         		this.value = code;
         		if (close) {
@@ -432,13 +564,27 @@ scriptContent:
         		}
         	}
         
-        	/** The native picker moved: its color shown in the field until it is chosen (change). */
+        	/**
+        	 * The native picker moved: its color shown in the field, chosen by its change event, or when the picker or the colors are
+        	 * left another way (a click outside the picker sends no change in some browsers).
+        	 */
         	public cfPreview(value: any): void {
         		var code = this.cfNormalize(value);
         		if (code != null && code != "" && this.cfBuilt != null && this.cfBuilt.chip != null) {
+        			this.cfNativePending = code;
         			this.cfBuilt.chip.style.background = code;
         			this.cfBuilt.chip.classList.remove("is-empty");
         		}
+        	}
+        
+        	/** The color shown by the native picker and not yet given by its change event becomes the value. */
+        	public cfCommitNative(): void {
+        		var pending = this.cfNativePending;
+        		if (pending == null) {
+        			return;
+        		}
+        		this.cfNativePending = null;
+        		this.cfPick(pending, "custom", false);
         	}
         
         	/** A code being typed: its error goes as soon as it is a color or empty (the value changes when it is entered). */
@@ -718,7 +864,11 @@ scriptContent:
           }
           
           :host ::ng-deep .c8o-cf__pop {
-            margin-top: 0.375rem;
+            position: fixed;
+            z-index: 1000;
+            margin: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
             padding: 0.75rem;
             border: 1px solid var(--c8o-cf-border-color);
             border-radius: var(--c8o-cf-radius, 8px);
