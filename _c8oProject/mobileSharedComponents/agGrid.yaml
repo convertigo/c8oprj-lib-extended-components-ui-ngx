@@ -66,8 +66,15 @@ scriptContent:
         	public agGridCellPreviewSource: string = "";
         	public agGridCellPreviewTimer: any = null;
         	public agGridCellPreviewPointer: string = "";
+        	// #2175: the time of the last press on the grid: a touch shows the tooltip by the focus of that press only, not by a focus
+        	// given back later (Ionic gives it back to the cell when a panel opened by the tap closes)
+        	public agGridCellPreviewPressedAt: number = 0;
         	public agGridCellPreviewOnScroll: any = () => this.hideAgGridCellPreview();
         	public agGridCellPreviewId: string = "aggrid-cell-preview-" + Math.random().toString(36).slice(2, 10);
+        	// #2175: the events of the document that hide the tooltip as the scroll does, listened while it shows: a press anywhere (on a
+        	// cell too), a modal, a side panel, a popover, an alert, an action sheet, a picker, a loading or a menu that opens, a page
+        	// left. A tap on a cut cell shows it by the focus, and a row tapped that opens a panel gives no focusout: it stayed over it.
+        	public agGridCellPreviewCloseEvents: string[] = ["pointerdown", "ionModalWillPresent", "ionPopoverWillPresent", "ionAlertWillPresent", "ionActionSheetWillPresent", "ionPickerWillPresent", "ionLoadingWillPresent", "ionWillOpen", "ionViewWillLeave"];
         	// cellDataType "object" (an option, a link, a list of them): its text for sorting, filtering, copying and exporting, instead of
         	// "[object Object]"; AG Grid also warns at each load when no value formatter is given for this type
         	public agGridDataTypeDefinitions: any = {
@@ -813,14 +820,21 @@ scriptContent:
         		const left = Math.min(Math.max(rect.left, margin), window.innerWidth - size.width - margin);
         		preview.style.left = Math.max(margin, left) + "px";
         		preview.style.top = Math.max(margin, top) + "px";
-        		// it stays under its cell: it goes as soon as the page or the grid scrolls
+        		// it stays under its cell: it goes as soon as the page or the grid scrolls, at a press or when something opens over it
+        		// (#2175), listened in the capture phase: a page left (ionViewWillLeave) does not bubble
         		document.addEventListener("scroll", this.agGridCellPreviewOnScroll, true);
+        		for (const type of this.agGridCellPreviewCloseEvents ?? []) {
+        			document.addEventListener(type, this.agGridCellPreviewOnScroll, true);
+        		}
         	}
         
         	hideAgGridCellPreview(): void {
         		clearTimeout(this.agGridCellPreviewTimer);
         		this.agGridCellPreviewTimer = null;
         		document.removeEventListener("scroll", this.agGridCellPreviewOnScroll, true);
+        		for (const type of this.agGridCellPreviewCloseEvents ?? []) {
+        			document.removeEventListener(type, this.agGridCellPreviewOnScroll, true);
+        		}
         		this.agGridCellPreviewCell?.removeAttribute?.("aria-describedby");
         		this.agGridCellPreviewCell = null;
         		this.agGridCellPreviewSource = "";
@@ -833,21 +847,29 @@ scriptContent:
         	// focus moved to it by the keyboard (arrows of the grid, Tab) or a touch shows its whole content; leaving the cell,
         	// Escape or a scroll hides it. While truncateText is false nothing shows. headerTooltips: the same for a cut header,
         	// except while a button of the mouse is down (a column dragged or resized), and a press on the header hides it.
+        	// #2175: the mouse events a touch also fires (mouseover) start no hover, which no mouseout would end: the type of the
+        	// pointer is read as soon as it enters the grid (pointerover); a press anywhere, an overlay that opens or a page left
+        	// hides the tooltip (showAgGridCellPreview).
         	listenAgGridCellPreview(host: any): void {
         		if (host == null || host.__aggridCellPreview == true) {
         			return;
         		}
         		host.__aggridCellPreview = true;
         		const cellOf = (event: any): any => event?.target?.closest?.(".ag-cell, .ag-header-cell, .ag-header-group-cell") ?? null;
+        		host.addEventListener("pointerover", (event: any) => {
+        			this.agGridCellPreviewPointer = event?.pointerType ?? "";
+        		});
         		host.addEventListener("pointerdown", (event: any) => {
         			this.agGridCellPreviewPointer = event?.pointerType ?? "";
+        			this.agGridCellPreviewPressedAt = Date.now();
         			if (this.agGridCellPreviewSource == "hover" && this.isAgGridHeaderElement(this.agGridCellPreviewCell)) {
         				this.hideAgGridCellPreview();
         			}
         		});
         		host.addEventListener("mouseover", (event: any) => {
         			const cell = cellOf(event);
-        			if (cell == null || cell == this.agGridCellPreviewCell || !this.isAgGridPreviewOn(cell) || (event?.buttons > 0 && this.isAgGridHeaderElement(cell))) {
+        			const touch = this.agGridCellPreviewPointer == "touch" || this.agGridCellPreviewPointer == "pen";
+        			if (touch || cell == null || cell == this.agGridCellPreviewCell || !this.isAgGridPreviewOn(cell) || (event?.buttons > 0 && this.isAgGridHeaderElement(cell))) {
         				return;
         			}
         			clearTimeout(this.agGridCellPreviewTimer);
@@ -874,7 +896,8 @@ scriptContent:
         			}
         			catch (e) {
         			}
-        			if (keyboard || this.agGridCellPreviewPointer == "touch" || this.agGridCellPreviewPointer == "pen") {
+        			const touched = (this.agGridCellPreviewPointer == "touch" || this.agGridCellPreviewPointer == "pen") && Date.now() - this.agGridCellPreviewPressedAt < 1000;
+        			if (keyboard || touched) {
         				this.showAgGridCellPreview(cell, "focus");
         			}
         			else if (this.agGridCellPreviewSource == "focus") {

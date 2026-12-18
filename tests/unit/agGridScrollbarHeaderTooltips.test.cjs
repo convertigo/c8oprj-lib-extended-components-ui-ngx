@@ -77,10 +77,12 @@ function header(label, { cut = true, colId = "Name", group = false, line = false
 	const selector = line ? ".aggrid-header-line" : group ? ".ag-header-group-text" : ".ag-header-cell-text";
 	return element([group ? "ag-header-group-cell" : "ag-header-cell"], { children: { [selector]: text }, attributes: { "col-id": colId } });
 }
+// #2175: the events of the document that hide the tooltip, as the class declares them
+const CLOSE_EVENTS = eval(/public agGridCellPreviewCloseEvents: string\[\] = (\[[^\]]*\]);/.exec(code)[1]);
 function grid(inputs = {}) {
 	const g = new Grid();
 	Object.assign(g, { agGridCellPreview: null, agGridCellPreviewCell: null, agGridCellPreviewSource: "", agGridCellPreviewTimer: null,
-		agGridCellPreviewPointer: "", agGridCellPreviewId: "aggrid-cell-preview-test", api: null }, inputs);
+		agGridCellPreviewPointer: "", agGridCellPreviewId: "aggrid-cell-preview-test", agGridCellPreviewCloseEvents: CLOSE_EVENTS, agGridCellPreviewPressedAt: 0, api: null }, inputs);
 	g.agGridCellPreviewOnScroll = () => g.hideAgGridCellPreview();
 	return g;
 }
@@ -179,6 +181,82 @@ test("headerTooltips: hover (300 ms) and keyboard focus show it, a button down o
 	handlers.mouseover({ target, buttons: 0 });
 	t.mock.timers.tick(400);
 	assert.equal(g.agGridCellPreviewCell, null);
+});
+
+test("#2175 truncateText: a press, an overlay that opens or a page left hides the tooltip of a tapped cell", () => {
+	const listeners = [];
+	const { addEventListener, removeEventListener } = global.document;
+	// as the DOM does: the same function in the same phase is listened once
+	global.document.addEventListener = (type, fn, capture) => {
+		if (!listeners.some((l) => l.type == type && l.fn == fn && l.capture == capture)) listeners.push({ type, fn, capture });
+	};
+	global.document.removeEventListener = (type, fn, capture) => {
+		const index = listeners.findIndex((l) => l.type == type && l.fn == fn && l.capture == capture);
+		if (index >= 0) listeners.splice(index, 1);
+	};
+	try {
+		for (const type of ["pointerdown", "ionModalWillPresent", "ionPopoverWillPresent", "ionAlertWillPresent", "ionActionSheetWillPresent",
+			"ionPickerWillPresent", "ionLoadingWillPresent", "ionWillOpen", "ionViewWillLeave"]) {
+			assert.ok(CLOSE_EVENTS.includes(type), type);
+			const g = grid({ truncateText: true });
+			const line = element(["ag-cell-value"], { scrollWidth: 480, clientWidth: 160, text: "A long description of the game" });
+			const cell = element(["ag-cell"], { children: { ".ag-cell-value": line } });
+			g.showAgGridCellPreview(cell, "focus");
+			assert.equal(g.agGridCellPreview.style.display, "block");
+			const close = listeners.filter((l) => l.type == type);
+			assert.equal(close.length, 1, type + " is listened while the tooltip shows");
+			assert.equal(close[0].capture, true, type + " in the capture phase (ionViewWillLeave does not bubble)");
+			// showing it again (the focus on another cell) adds no listener: the same function, the same phase
+			g.showAgGridCellPreview(cell, "focus");
+			close[0].fn({ type });
+			assert.equal(g.agGridCellPreview.style.display, "none", type + " hides it");
+			assert.equal(g.agGridCellPreviewCell, null);
+			assert.equal(listeners.length, 0, "nothing listened once it is hidden");
+		}
+	}
+	finally {
+		Object.assign(global.document, { addEventListener, removeEventListener });
+	}
+});
+
+test("#2175 truncateText: a tap shows the tooltip by its focus, starts no hover, and a focus given back later shows nothing", (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 100000 });
+	const handlers = {};
+	const host = { addEventListener: (type, fn) => { handlers[type] = fn; } };
+	const g = grid({ truncateText: true });
+	g.listenAgGridCellPreview(host);
+	const line = element(["ag-cell-value"], { scrollWidth: 480, clientWidth: 160, text: "A long description of the game" });
+	const cell = element(["ag-cell"], { children: { ".ag-cell-value": line } });
+	const target = { closest: () => cell };
+	// a tap: pointerover and pointerdown of the touch, then the mouse events of the browser and the focus of the cell
+	handlers.pointerover({ pointerType: "touch", target });
+	handlers.pointerdown({ pointerType: "touch", target });
+	handlers.mouseover({ target, buttons: 0 });
+	handlers.focusin({ target });
+	assert.equal(g.agGridCellPreviewCell, cell, "the focus of the tap shows it");
+	assert.equal(g.agGridCellPreviewSource, "focus");
+	t.mock.timers.tick(400);
+	assert.equal(g.agGridCellPreviewSource, "focus", "the mouseover of the touch started no hover, which a focusout would not end");
+	// a panel opened by the tap takes the focus: the tooltip goes
+	handlers.focusout({ target, relatedTarget: null });
+	assert.equal(g.agGridCellPreviewCell, null);
+	// the panel closed seconds later, Ionic gives the focus back to the cell: no tooltip
+	t.mock.timers.tick(3000);
+	handlers.focusin({ target });
+	assert.equal(g.agGridCellPreviewCell, null, "a focus given back without a press shows nothing");
+	// the keyboard still shows it
+	cell.matches = (selector) => selector == ":focus-visible";
+	handlers.focusin({ target });
+	assert.equal(g.agGridCellPreviewCell, cell);
+	g.hideAgGridCellPreview();
+	cell.matches = () => false;
+	// a mouse that enters the grid again: its hover shows it after 300 ms
+	handlers.pointerover({ pointerType: "mouse", target });
+	handlers.mouseover({ target, buttons: 0 });
+	t.mock.timers.tick(300);
+	assert.equal(g.agGridCellPreviewCell, cell);
+	assert.equal(g.agGridCellPreviewSource, "hover");
+	g.hideAgGridCellPreview();
 });
 
 test("visibleHorizontalScrollbar: its class on the wrapper of the grid, the style of a classic bar", () => {
