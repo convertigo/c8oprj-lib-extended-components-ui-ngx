@@ -1709,7 +1709,6 @@ scriptContent:
           :host ::ng-deep .c8o-tree__body {
             position: relative;
             overflow: auto;
-            overscroll-behavior: contain;
           }
           
           :host ::ng-deep .c8o-tree.is-loading .c8o-tree__body {

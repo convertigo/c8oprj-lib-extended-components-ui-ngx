@@ -537,6 +537,14 @@ test("icon: a medal or a status beside the dot of a node and before the text of 
 	assert.match(YAML, /\.c8o-tree__icon\.is-image,\n\s+:host ::ng-deep \.c8o-tree__cell-icon\.is-image \{\n\s+background-color: var\(--c8o-tree-icon-color, currentColor\);\n\s+-webkit-mask: var\(--c8o-tree-icon-src\) center \/ contain no-repeat;/);
 });
 
+test("the wheel over the nodes scrolls them, then the page: the body never holds the scroll of the page (#2162)", () => {
+	// overscroll-behavior contain on the body: in Chromium the wheel over a tree that does not scroll, or at the end of its nodes, scrolled nothing
+	const body = /:host ::ng-deep \.c8o-tree__body \{([^}]*)\}/.exec(YAML);
+	assert.ok(body != null, "the style of the body");
+	assert.match(body[1], /overflow: auto;/);
+	assert.doesNotMatch(YAML, /overscroll-behavior/);
+});
+
 test("loading and no node yet: a loading indicator, not « No items »; the nodes once given, dimmed while read again", () => {
 	const t = tree({ nodes: [], loading: true });
 	const loading = host(t).querySelector(".c8o-tree__loading");
